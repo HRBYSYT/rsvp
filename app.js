@@ -332,6 +332,7 @@ async function renderRsvpPage(id) {
     
     let rsvpDataList = [];
     let isAdmin = false;
+    let listSortable = null;
 
     try {
         const eventSnap = await getDoc(doc(db, "events", id));
@@ -636,7 +637,7 @@ async function renderRsvpPage(id) {
             if (inputPin !== eventData.pin) return await showModal('alert', 'エラー', 'パスワードが違います。');
             
             isAdmin = true;
-            document.getElementById('editNotice').textContent = "【管理者モード】名前や性別、カテゴリーも直接クリックして編集できます。";
+            document.getElementById('editNotice').textContent = "【管理者モード】名前・性別・カテゴリーの編集や、左端のアイコンをドラッグして並び替えができます。（※絞り込み中は並び替えできません）";
             renderListDOM();
             
             document.getElementById('eventDisplayArea').classList.add('hidden');
@@ -754,6 +755,7 @@ async function renderRsvpPage(id) {
                 category: category,
                 status: status,
                 comment: comment,
+                order: rsvpDataList.length,
                 createdAt: serverTimestamp()
             });
 
@@ -818,7 +820,11 @@ async function renderRsvpPage(id) {
 
             const searchNameStr = document.getElementById('searchName').value.trim().toLowerCase();
 
-            // ★ カテゴリ順 ＞ 性別順（男→女→他）の2段階ソート
+            // 絞り込み中かどうかを判定（絞り込み中は並び替えを無効化）
+            const isFiltered = !showMale || !showFemale || !showOther || searchNameStr !== '' || (hasCategories && activeCats.length < eventCategories.length);
+            const canSort = isAdmin && !isFiltered;
+
+            // ★ カテゴリ順 ＞ 任意の並び順(order) ＞ 性別順（男→女→他）の3段階ソート
             const genderOrderMap = { '男': 1, '女': 2, 'その他': 3 };
             
             rsvpDataList.sort((a, b) => {
@@ -828,12 +834,18 @@ async function renderRsvpPage(id) {
                 if (catIndexB === -1) catIndexB = 999;
                 
                 if (catIndexA !== catIndexB) {
-                    return catIndexA - catIndexB; 
-                } else {
-                    let gA = genderOrderMap[a.gender || 'その他'] || 3;
-                    let gB = genderOrderMap[b.gender || 'その他'] || 3;
-                    return gA - gB;
+                    return catIndexA - catIndexB;
                 }
+
+                const orderA = typeof a.order === 'number' ? a.order : 999999;
+                const orderB = typeof b.order === 'number' ? b.order : 999999;
+                if (orderA !== orderB) {
+                    return orderA - orderB;
+                }
+
+                let gA = genderOrderMap[a.gender || 'その他'] || 3;
+                let gB = genderOrderMap[b.gender || 'その他'] || 3;
+                return gA - gB;
             });
 
             let counts = { '-': 0, '〇': 0, '△': 0, '×': 0 };
@@ -841,6 +853,7 @@ async function renderRsvpPage(id) {
             let currentCategoryRendered = null; 
 
             // ★ 列幅を完全固定
+            const dragWidth = "w-[28px] md:w-[36px]";
             const catWidth = "w-[64px] md:w-[80px]";
             const nameWidth = hasCategories ? "w-[120px] md:w-[160px]" : "w-[150px] md:w-[220px]";
             const statusWidth = "w-[44px] md:w-[56px]";
@@ -848,6 +861,7 @@ async function renderRsvpPage(id) {
 
             const headerHtml = `
                 <div class="flex items-stretch w-full bg-[#F4F1EA] border-b border-stone-300 text-[10px] md:text-xs font-bold text-stone-500 text-center">
+                    ${canSort ? `<div class="${dragWidth} border-r border-stone-200 py-1.5 shrink-0"></div>` : ''}
                     ${hasCategories ? `<div class="${catWidth} border-r border-stone-200 py-1.5 flex justify-center items-center">カテゴリ</div>` : ''}
                     <div class="${nameWidth} border-r border-stone-200 py-1.5 flex justify-center items-center">お名前</div>
                     <div class="${statusWidth} border-r border-stone-200 py-1.5 flex justify-center items-center">出欠</div>
@@ -884,13 +898,16 @@ async function renderRsvpPage(id) {
                 if(counts[currentStatus] !== undefined) counts[currentStatus]++;
 
                 const row = document.createElement('div');
+                row.setAttribute('data-id', data.id);
+                row.setAttribute('data-category', data.category || '');
+
                 let isFirstOfCategory = false;
                 if (hasCategories && data.category !== currentCategoryRendered) {
                     isFirstOfCategory = true;
                     currentCategoryRendered = data.category;
                 }
 
-                row.className = `flex items-stretch w-full bg-transparent hover:bg-stone-50 transition flex-nowrap`;
+                row.className = `rsvp-row flex items-stretch w-full bg-white hover:bg-stone-50 transition flex-nowrap`;
 
                 // ★ カテゴリの区切り目は太線（border-t-[3px] border-stone-300）にする
                 const catBorderTop = (isFirstOfCategory && visibleTotal > 1) ? 'border-t-[3px] border-stone-300' : 'border-t-0';
@@ -903,6 +920,13 @@ async function renderRsvpPage(id) {
                         cellBorderTop = 'border-t border-stone-200';
                     }
                 }
+
+                // --- ドラッグハンドル列（管理者モード＆絞り込みなし時のみ） ---
+                const dragCellHtml = canSort ? `
+                    <div class="${dragWidth} ${cellBorderTop} border-r border-stone-200 shrink-0 flex justify-center items-center rsvp-drag-handle cursor-grab active:cursor-grabbing touch-none">
+                        ${svgDrag}
+                    </div>
+                ` : '';
 
                 // --- カテゴリ列 (はみ出し時のみスクロール) ---
                 let catCellHtml = '';
@@ -974,12 +998,65 @@ async function renderRsvpPage(id) {
                     </div>
                 `;
 
-                row.innerHTML = catCellHtml + nameHtml + statusHtml + commentHtml;
+                row.innerHTML = dragCellHtml + catCellHtml + nameHtml + statusHtml + commentHtml;
                 bodyDiv.appendChild(row);
             });
             
             listContainer.innerHTML = headerHtml;
             listContainer.appendChild(bodyDiv);
+
+            // 既存のSortableインスタンスがあれば破棄
+            if (listSortable) {
+                listSortable.destroy();
+                listSortable = null;
+            }
+
+            // 管理者モードかつ絞り込みなしのときだけドラッグ並び替えを有効化
+            if (canSort) {
+                listSortable = new Sortable(bodyDiv, {
+                    animation: 150,
+                    handle: '.rsvp-drag-handle',
+                    ghostClass: 'opacity-50',
+                    onEnd: async (evt) => {
+                        if (evt.oldIndex === evt.newIndex) return;
+
+                        const rows = Array.from(bodyDiv.querySelectorAll('.rsvp-row'));
+                        const movedRow = evt.item;
+                        const movedId = movedRow.getAttribute('data-id');
+
+                        // カテゴリー機能ありの場合、別カテゴリーの位置にドロップしたらカテゴリーも自動更新
+                        let newCategoryForMoved = null;
+                        if (hasCategories) {
+                            const prevRow = rows[evt.newIndex - 1];
+                            const nextRow = rows[evt.newIndex + 1];
+                            const targetCat = prevRow
+                                ? prevRow.getAttribute('data-category')
+                                : (nextRow ? nextRow.getAttribute('data-category') : '');
+
+                            if (targetCat !== movedRow.getAttribute('data-category')) {
+                                newCategoryForMoved = targetCat;
+                            }
+                        }
+
+                        // 全行の新しい順番をFirestoreへ一括保存
+                        const updatePromises = rows.map((r, index) => {
+                            const docId = r.getAttribute('data-id');
+                            const updateData = { order: index };
+                            if (docId === movedId && newCategoryForMoved !== null) {
+                                updateData.category = newCategoryForMoved;
+                            }
+                            return updateDoc(doc(db, "events", id, "rsvps", docId), updateData);
+                        });
+
+                        try {
+                            await Promise.all(updatePromises);
+                        } catch (err) {
+                            console.error("並び順の保存に失敗しました:", err);
+                            await showModal('alert', 'エラー', '並び順の保存に失敗しました。');
+                        }
+                    }
+                });
+            }
 
             summaryArea.innerHTML = `
                 <span class="text-emerald-600">〇 参加 ${counts['〇']}人</span> 
