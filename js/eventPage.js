@@ -364,7 +364,7 @@ export async function renderEventPage(appDiv, id, user) {
             batch.delete(eventRef);
             batch.delete(myAdminRef);
             await batch.commit();
-            await showModal('alert', '完了', 'イベントと名簿データを完全に削除しました。トップ画面に戻ります。');
+            await showModal('alert', '完了', 'イベントと名簿データを完全に削除しました。<br>トップ画面に戻ります。');
             window.location.assign(window.location.pathname);
         } catch (e) {
             console.error(e);
