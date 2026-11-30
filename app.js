@@ -136,6 +136,22 @@ function generateTimeOptions(defaultTime, minTime = null) {
     return options;
 }
 
+// お店のURLを整形・検証（http/httpsのみ許可。スキーム省略時はhttps://を補完）
+// 戻り値: 空文字=未入力 / null=不正なURL / 文字列=正規化済みURL
+function normalizeShopUrl(raw) {
+    const str = (raw || '').trim();
+    if (!str) return '';
+    const withScheme = /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(str) ? str : `https://${str}`;
+    try {
+        const u = new URL(withScheme);
+        if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+        if (!u.hostname.includes('.')) return null;
+        return u.href;
+    } catch (e) {
+        return null;
+    }
+}
+
 function formatDateDisplay(dateStr) {
     if (!dateStr) return '未定';
     const [y, m, d] = dateStr.split('-');
@@ -220,6 +236,10 @@ function renderCreateEventPage() {
                     <label class="block font-bold mb-1 text-stone-700">住所 <span class="text-xs font-normal text-stone-500">（自動でマップのリンクになります）</span></label>
                     <input type="text" id="eventAddress" name="${rName()}" autocomplete="new-password" class="w-full border border-stone-300 rounded-sm p-2 text-base focus:outline-none focus:border-[#7B2C3A] bg-white transition">
                 </div>
+                <div>
+                    <label class="block font-bold mb-1 text-stone-700">お店のURL <span class="text-xs font-normal text-stone-500">（食べログ・公式サイトなど）</span></label>
+                    <input type="url" inputmode="url" id="eventShopUrl" name="${rName()}" autocomplete="off" placeholder="https://" class="w-full border border-stone-300 rounded-sm p-2 text-base focus:outline-none focus:border-[#7B2C3A] bg-white transition">
+                </div>
             </div>
 
             <div class="bg-white p-3 border border-stone-200 rounded-sm">
@@ -285,6 +305,8 @@ function renderCreateEventPage() {
         
         if (!name) return await showModal('alert', 'エラー', 'イベント名を入力してください。');
         if (pin.length !== 4) return await showModal('alert', 'エラー', 'パスワードは数字4桁で入力してください。');
+        const shopUrl = normalizeShopUrl(document.getElementById('eventShopUrl').value);
+        if (shopUrl === null) return await showModal('alert', 'エラー', 'お店のURLが正しくありません。<br>「https://」から始まるURLを入力してください。');
 
         document.getElementById('createBtn').textContent = "作成中...";
         document.getElementById('createBtn').disabled = true;
@@ -310,6 +332,7 @@ function renderCreateEventPage() {
                 fee: formattedFee,
                 location: document.getElementById('eventLocation').value,
                 address: document.getElementById('eventAddress').value,
+                shopUrl: shopUrl,
                 description: document.getElementById('eventDesc').value,
                 categories: categories,
                 pin: pin,
@@ -380,6 +403,13 @@ async function renderRsvpPage(id) {
             addressHTML = `<a href="${addressMapUrl}" target="_blank" class="text-blue-600 underline hover:text-blue-800 transition">${escapeHTML(eventData.address)}</a>`;
         }
 
+        // お店のURL（保存時に検証済みだが、念のため表示時にも再検証）
+        const safeShopUrl = normalizeShopUrl(eventData.shopUrl) || '';
+        let shopUrlHTML = '';
+        if (safeShopUrl) {
+            shopUrlHTML = `<a href="${escapeHTML(safeShopUrl)}" target="_blank" rel="noopener noreferrer" class="text-blue-600 underline hover:text-blue-800 transition break-all">${escapeHTML(safeShopUrl)}</a>`;
+        }
+
         const eventCategories = eventData.categories || [];
         const hasCategories = eventCategories.length > 0;
         const rName = () => `field_${Math.random().toString(36).substring(2, 8)}`;
@@ -408,6 +438,12 @@ async function renderRsvpPage(id) {
                     <div class="flex flex-col md:flex-row md:items-start">
                         <span class="font-bold w-20 text-stone-500 shrink-0">住所</span>
                         <span>${addressHTML}</span>
+                    </div>
+                    ` : ''}
+                    ${safeShopUrl ? `
+                    <div class="flex flex-col md:flex-row md:items-start">
+                        <span class="font-bold w-20 text-stone-500 shrink-0">お店</span>
+                        <span class="min-w-0">${shopUrlHTML}</span>
                     </div>
                     ` : ''}
                     ${eventData.fee ? `
@@ -459,6 +495,10 @@ async function renderRsvpPage(id) {
                         <div class="mt-2">
                             <label class="text-xs font-bold text-stone-500">住所</label>
                             <input type="text" id="editAddress" name="${rName()}" autocomplete="new-password" class="w-full border-b border-stone-300 py-1 text-base focus:outline-none focus:border-[#7B2C3A] bg-white" value="${escapeHTML(eventData.address || '')}">
+                        </div>
+                        <div class="mt-2">
+                            <label class="text-xs font-bold text-stone-500">お店のURL</label>
+                            <input type="url" inputmode="url" id="editShopUrl" name="${rName()}" autocomplete="off" placeholder="https://" class="w-full border-b border-stone-300 py-1 text-base focus:outline-none focus:border-[#7B2C3A] bg-white" value="${escapeHTML(eventData.shopUrl || '')}">
                         </div>
                     </div>
                     
@@ -652,6 +692,8 @@ async function renderRsvpPage(id) {
         document.getElementById('saveEditBtn').addEventListener('click', async () => {
             const newName = document.getElementById('editName').value;
             if (!newName) return await showModal('alert', 'エラー', 'イベント名を入力してください。');
+            const newShopUrl = normalizeShopUrl(document.getElementById('editShopUrl').value);
+            if (newShopUrl === null) return await showModal('alert', 'エラー', 'お店のURLが正しくありません。<br>「https://」から始まるURLを入力してください。');
             
             const feeValue = document.getElementById('editFee').value.replace(/[^0-9]/g, '');
             const formattedFee = feeValue ? `${Number(feeValue).toLocaleString()}円` : '';
@@ -684,6 +726,7 @@ async function renderRsvpPage(id) {
                     fee: formattedFee,
                     location: document.getElementById('editLocation').value,
                     address: document.getElementById('editAddress').value,
+                    shopUrl: newShopUrl,
                     description: document.getElementById('editDesc').value,
                     categories: newCategories
                 });
