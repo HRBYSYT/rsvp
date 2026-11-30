@@ -9,3 +9,32 @@
 
 /* 出欠セレクトボックスの中央揃え */
 .center-select { text-align-last: center; padding: 0 !important; }
+
+/* ===== フッター ===== */
+.footer-link {
+    @apply text-stone-500 hover:text-[#7B2C3A] hover:underline underline-offset-4 transition;
+}
+
+/* ===== プライバシーポリシー・免責事項のモーダル ===== */
+.legal-modal {
+    @apply w-[calc(100%-2rem)] max-w-lg max-h-[85vh] p-0 bg-[#FCFBF7] text-[#333333] rounded-sm shadow-2xl
+           border border-stone-200 border-t-[6px] border-t-[#7B2C3A] overflow-hidden;
+}
+.legal-modal[open] { @apply flex flex-col; }
+.legal-modal::backdrop { background: rgba(28, 25, 23, 0.6); backdrop-filter: blur(4px); }
+.legal-head {
+    @apply flex items-center justify-between gap-3 px-5 py-3 border-b border-stone-200 shrink-0;
+}
+.legal-head h2 { @apply font-bold text-base md:text-lg text-[#7B2C3A] tracking-wider; }
+.legal-close {
+    @apply p-1 -mr-1 rounded-sm text-stone-400 hover:text-[#7B2C3A] hover:bg-stone-100 transition;
+}
+.legal-body { @apply px-5 py-4 overflow-y-auto text-sm text-stone-700 leading-relaxed; }
+.legal-body h3 {
+    @apply font-bold text-stone-800 mt-5 mb-1.5 pl-2 border-l-[3px] border-[#7B2C3A];
+}
+.legal-body h3:first-child { @apply mt-0; }
+.legal-body p { @apply mb-2; }
+.legal-body ul { @apply list-disc pl-5 mb-2 space-y-0.5; }
+.legal-body a { @apply text-blue-600 underline hover:text-blue-800 break-words; }
+.legal-meta { @apply text-xs text-stone-400 text-right mt-5; }

@@ -4,9 +4,11 @@ import { ensureSignedIn } from './js/firebase.js';
 import { setupBaseLayout } from './js/ui.js';
 import { renderCreateEventPage } from './js/createPage.js';
 import { renderEventPage } from './js/eventPage.js';
+import { setupFooter } from './js/legal.js';
 
 const appDiv = document.getElementById('app');
 setupBaseLayout(appDiv);
+setupFooter();
 
 const eventId = new URLSearchParams(window.location.search).get('id');
 
