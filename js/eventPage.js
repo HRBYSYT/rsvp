@@ -9,6 +9,7 @@ import {
 import { showModal, copyText, showManualCopy, svgEdit, svgCalendar } from './ui.js';
 import { eventFormHTML, setupEventForm, readEventForm } from './eventForm.js';
 import { setupRoster } from './roster.js';
+import { ICS_ENDPOINT } from './config.js';
 import {
     lineShareUrl, googleCalendarUrl, buildIcs, icsDataUrl, isIOS, isIOSNonSafari, isLineInAppBrowser, withOpenExternalBrowser,
 } from './share.js';
@@ -107,10 +108,17 @@ export async function renderEventPage(appDiv, id, user) {
         : '無期限';
 
     const googleUrl = googleCalendarUrl(eventData, eventUrl);
-    // iPhone の Safari は、プログラムからの移動では .ics を開かず、リンクを直接タップしたときだけ開く。
-    // そのため本物のリンク（<a href>）にしておく。iPhone 以外では download 属性でファイルとして保存させる
+    // iPhone の Safari は、ページ内で作った予定データ（data URL）を開けないため、
+    // Google Apps Script（gas/calendar.gs）が配信する本物の .ics ファイルを開く。
+    // iPhone 以外は、ページ内で作った .ics をファイルとして保存させる
     const ics = buildIcs(eventData, id, eventUrl);
-    const icsHref = ics ? icsDataUrl(ics) : '';
+    const useIcsEndpoint = isIOS() && !!ICS_ENDPOINT;
+    let icsHref = '';
+    if (ics) {
+        icsHref = useIcsEndpoint
+            ? `${ICS_ENDPOINT}?${new URLSearchParams({ id, page: eventUrl }).toString()}`
+            : icsDataUrl(ics);
+    }
 
     const infoRow = (label, content, align = 'md:items-start') => `
         <div class="flex flex-col md:flex-row ${align}">
@@ -146,7 +154,7 @@ export async function renderEventPage(appDiv, id, user) {
                 <div class="font-bold text-stone-500 mb-1.5">${svgCalendar}カレンダーに追加</div>
                 <div class="flex flex-wrap items-center gap-2">
                     <a href="${escapeHTML(googleUrl)}" target="_blank" rel="noopener noreferrer" class="${btnSm} bg-white text-stone-700 border-stone-300 hover:bg-stone-100">Googleカレンダー</a>
-                    <a id="icsBtn" href="${escapeHTML(icsHref)}" ${isIOS() ? '' : 'download="event.ics"'} class="${btnSm} bg-white text-stone-700 border-stone-300 hover:bg-stone-100">iPhone</a>
+                    <a id="icsBtn" href="${escapeHTML(icsHref)}" ${useIcsEndpoint ? '' : 'download="event.ics"'} class="${btnSm} bg-white text-stone-700 border-stone-300 hover:bg-stone-100">iPhone</a>
                 </div>
             </div>
             ` : ''}
@@ -220,6 +228,11 @@ export async function renderEventPage(appDiv, id, user) {
                     `iPhoneのカレンダーへの追加は、<b>Safari</b>でのみ使えます。<br>
                      ${ok ? 'このページのURLをコピーしたので、' : ''}Safariで開いて、もう一度「iPhone」を押してください。
                      <div class="mt-3 p-2 bg-stone-100 border border-stone-200 rounded-sm break-all select-all text-xs">${escapeHTML(eventUrl)}</div>`);
+            }
+            // 配信先が未設定だと iPhone では開けないので、Googleカレンダーを案内する
+            else if (isIOS() && !ICS_ENDPOINT) {
+                e.preventDefault();
+                await showModal('alert', 'カレンダーに追加', 'iPhoneのカレンダーへの追加は準備中です。<br>お手数ですが「Googleカレンダー」をお使いください。');
             }
             // それ以外はリンク本来の動作（Safari: カレンダーに追加の画面 / PC: ファイルを保存）
         });
