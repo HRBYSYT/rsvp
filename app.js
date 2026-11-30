@@ -12,6 +12,15 @@ setupFooter();
 
 const eventId = new URLSearchParams(window.location.search).get('id');
 
+// 各イベントのページには参加者の名前などが載るため、検索結果に出さない（noindex）
+// （Google は JavaScript を実行してから判断するので、ここで追加しても有効）
+if (eventId) {
+    const robots = document.createElement('meta');
+    robots.name = 'robots';
+    robots.content = 'noindex, nofollow, noarchive';
+    document.head.appendChild(robots);
+}
+
 try {
     const user = await ensureSignedIn();
     if (eventId) {
