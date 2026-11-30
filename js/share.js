@@ -124,20 +124,11 @@ export function buildIcs(ev, eventId, eventUrl) {
     return lines.map(foldLine).join('\r\n') + '\r\n';
 }
 
-// iPhone: Safari で開くと「カレンダーに追加」画面が出る
-// それ以外（Mac・Android・PC）: .ics ファイルをダウンロード → 開くとカレンダーに追加できる
-export function openIcs(ics, filename) {
-    if (isIOS()) {
-        window.location.href = `data:text/calendar;charset=utf-8,${encodeURIComponent(ics)}`;
-        return;
-    }
-    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 10000);
+// .ics の中身を、リンクにそのまま埋め込める形（data URL）にする
+export function icsDataUrl(ics) {
+    return `data:text/calendar;charset=utf-8,${encodeURIComponent(ics)}`;
 }
+
+// iPhone の Safari 以外のブラウザ（Chrome・Firefox・Edge など）
+// これらは .ics を開けないため、Safari で開いてもらう必要がある
+export const isIOSNonSafari = () => isIOS() && /CriOS|FxiOS|EdgiOS|OPiOS|GSA\//.test(navigator.userAgent);
