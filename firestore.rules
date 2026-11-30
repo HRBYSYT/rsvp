@@ -1,0 +1,152 @@
+rules_version = '2';
+
+// =====================================================================
+// 出欠確認システム Firestore セキュリティルール
+//
+// 【データ構造】
+//   events/{eventId}                   … イベント本体（誰でも読める。パスワードは置かない）
+//   events/{eventId}/private/admin     … 管理用パスワード（誰も読めない）
+//   events/{eventId}/admins/{uid}      … 管理者として認証済みの端末（匿名ログインのuid）
+//   events/{eventId}/rsvps/{rsvpId}    … 名簿
+//
+// 【管理者の仕組み】
+//   正しいパスワードを付けて admins/{自分のuid} を作成できた端末だけが管理者。
+//   パスワードの照合はこのルールの中（サーバー側）で行うため、
+//   ブラウザの開発者ツールなどからパスワードを盗み見ることはできない。
+//
+// 【自動削除】
+//   expireAt（予定日から60日後）を過ぎたイベントは、誰でも削除できる。
+//   実際の削除は GitHub Actions（.github/workflows/cleanup.yml）が毎日行う。
+// =====================================================================
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function eventPath(eventId) {
+      return /databases/$(database)/documents/events/$(eventId);
+    }
+
+    function adminPath(eventId) {
+      return /databases/$(database)/documents/events/$(eventId)/admins/$(request.auth.uid);
+    }
+
+    function privatePath(eventId) {
+      return /databases/$(database)/documents/events/$(eventId)/private/admin;
+    }
+
+    // 書き込み前の状態で管理者か
+    function isAdmin(eventId) {
+      return signedIn() && exists(adminPath(eventId));
+    }
+
+    // 同じ一括書き込みの中で管理者になった場合も含めて管理者か
+    function isAdminAfter(eventId) {
+      return signedIn() && existsAfter(adminPath(eventId));
+    }
+
+    function isExpired(data) {
+      return data.get('expireAt', null) is timestamp && data.expireAt < request.time;
+    }
+
+    // 回答締切前か（deadlineAt が null なら無期限）
+    function isOpen(data) {
+      return data.get('deadlineAt', null) == null || request.time < data.deadlineAt;
+    }
+
+    function optString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function validEvent(data) {
+      return data.name is string && data.name.size() > 0 && data.name.size() <= 200
+        && !('pin' in data)
+        && data.expireAt is timestamp
+        && data.expireAt < request.time + duration.value(3700, 'd')
+        && (data.get('deadlineAt', null) == null || data.deadlineAt is timestamp)
+        && optString(data, 'date', 10)
+        && optString(data, 'deadline', 10)
+        && optString(data, 'location', 500)
+        && optString(data, 'address', 500)
+        && optString(data, 'shopUrl', 2000)
+        && optString(data, 'description', 10000)
+        && (!('categories' in data) || (data.categories is list && data.categories.size() <= 50));
+    }
+
+    function validRsvp(data) {
+      return optString(data, 'lastName', 100)
+        && optString(data, 'firstName', 100)
+        && optString(data, 'gender', 10)
+        && optString(data, 'category', 200)
+        && optString(data, 'status', 10)
+        && optString(data, 'comment', 1000)
+        && (!('order' in data) || data.order is number);
+    }
+
+    match /events/{eventId} {
+      // IDを知っている人だけが見られる（イベント一覧の取得は禁止）
+      allow get: if true;
+      allow list: if false;
+
+      // 作成と同時に private/admin（パスワード）と admins/{uid} を一括で作る必要がある
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && validEvent(request.resource.data)
+        && existsAfter(privatePath(eventId))
+        && isAdminAfter(eventId);
+
+      allow update: if isAdminAfter(eventId)
+        && validEvent(request.resource.data)
+        && request.resource.data.get('ownerUid', null) == resource.data.get('ownerUid', null);
+
+      allow delete: if isAdmin(eventId) || isExpired(resource.data);
+
+      // ---- 管理用パスワード（読み取り不可） ----
+      match /private/{docId} {
+        allow read: if false;
+        allow create: if docId == 'admin'
+          && signedIn()
+          && request.resource.data.keys().hasOnly(['pin'])
+          && request.resource.data.pin is string
+          && request.resource.data.pin.matches('^[0-9]{4}$')
+          && (
+            // 新規作成：同じ一括書き込みで、自分がイベントを作成している
+            (!exists(eventPath(eventId)) && getAfter(eventPath(eventId)).data.ownerUid == request.auth.uid)
+            // 旧データの移行：イベント本体に残っている旧パスワードと一致する
+            || (exists(eventPath(eventId)) && get(eventPath(eventId)).data.get('pin', null) == request.resource.data.pin)
+          );
+        allow update: if false;
+        allow delete: if isAdmin(eventId)
+          || (exists(eventPath(eventId)) && isExpired(get(eventPath(eventId)).data));
+      }
+
+      // ---- 管理者として認証済みの端末 ----
+      match /admins/{uid} {
+        // 自分が管理者かどうかだけ確認できる
+        allow get: if signedIn() && request.auth.uid == uid;
+        allow list: if false;
+        // パスワードが一致したときだけ作成できる（＝パスワード照合）
+        allow create: if signedIn()
+          && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['pin', 'createdAt'])
+          && request.resource.data.pin == getAfter(privatePath(eventId)).data.pin;
+        allow update: if false;
+        allow delete: if signedIn() && request.auth.uid == uid;
+      }
+
+      // ---- 名簿 ----
+      match /rsvps/{rsvpId} {
+        allow read: if true;
+        // 回答締切後は管理者のみ追加・変更できる
+        allow create, update: if signedIn()
+          && exists(eventPath(eventId))
+          && validRsvp(request.resource.data)
+          && (isOpen(get(eventPath(eventId)).data) || isAdmin(eventId));
+        allow delete: if isAdmin(eventId)
+          || (exists(eventPath(eventId)) && isExpired(get(eventPath(eventId)).data));
+      }
+    }
+  }
+}

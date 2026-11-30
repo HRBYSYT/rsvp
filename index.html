@@ -4,23 +4,21 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>出欠確認システム</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    
-    <!-- パソコンのタブ用 -->
-<link rel="icon" href="favicon.png" type="image/png">
+    <link rel="stylesheet" href="styles.css">
 
-<!-- スマホのホーム画面に追加した時のアイコン用（推奨） -->
-<link rel="apple-touch-icon" href="favicon.png">
-    
+    <!-- パソコンのタブ用 -->
+    <link rel="icon" href="favicon.png" type="image/png">
+    <!-- スマホのホーム画面に追加した時のアイコン用 -->
+    <link rel="apple-touch-icon" href="favicon.png">
 </head>
-<body class="bg-gray-100 min-h-screen text-gray-800 font-sans">
+<body class="bg-[#EFECE6] min-h-screen text-[#333333] font-sans">
     <div class="max-w-2xl mx-auto pt-10 px-4 pb-20">
         <div id="app" class="bg-white p-6 md:p-8 rounded-xl shadow-lg border border-gray-100">
             <div class="text-center text-gray-500">読み込み中...</div>
         </div>
     </div>
-    
-    <!-- JavaScriptモジュールを読み込み -->
+
+    <!-- JavaScriptモジュールを読み込み（中身は js/ フォルダ） -->
     <script type="module" src="./app.js"></script>
 </body>
 </html>

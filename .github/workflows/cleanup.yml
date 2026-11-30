@@ -1,0 +1,47 @@
+# 期限切れイベントの自動削除（毎日 日本時間 3:17 に実行）
+# 事前に、リポジトリの Settings → Secrets and variables → Actions に
+# FIREBASE_SERVICE_ACCOUNT（Firebase のサービスアカウントの JSON）を登録してください。
+name: 期限切れイベントの自動削除
+
+on:
+  schedule:
+    - cron: '17 18 * * *' # UTC 18:17 = 日本時間 3:17
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: '削除せずに対象を表示するだけ（試し実行）'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: write # 下の「自動停止の防止」で使う
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: scripts/cleanup/package-lock.json
+      - name: 依存パッケージのインストール
+        working-directory: scripts/cleanup
+        run: npm ci
+      - name: 期限切れイベントの削除
+        working-directory: scripts/cleanup
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
+        run: node cleanup.mjs
+
+      # GitHub は、60日間リポジトリに更新がないと定期実行を自動で止めてしまう。
+      # それを防ぐため、実行のたびにこのワークフローを「有効」に設定し直す。
+      - name: 定期実行の自動停止の防止
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/cleanup.yml/enable"

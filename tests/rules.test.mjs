@@ -1,0 +1,192 @@
+// Firestore セキュリティルールのテスト
+// 実行: npm run test:rules （Firestore エミュレーターが自動で起動します。Java が必要です）
+import { readFileSync } from 'node:fs';
+import { test, before, after, beforeEach } from 'node:test';
+import {
+    initializeTestEnvironment, assertSucceeds, assertFails,
+} from '@firebase/rules-unit-testing';
+import {
+    doc, getDoc, setDoc, updateDoc, deleteDoc, writeBatch, collection, getDocs,
+    deleteField, serverTimestamp, Timestamp,
+} from 'firebase/firestore';
+
+const DAY = 86400000;
+let env;
+
+before(async () => {
+    env = await initializeTestEnvironment({
+        projectId: 'demo-rsvp',
+        firestore: { rules: readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8') },
+    });
+});
+after(async () => { await env.cleanup(); });
+beforeEach(async () => { await env.clearFirestore(); });
+
+const future = (days = 60) => Timestamp.fromMillis(Date.now() + days * DAY);
+const past = (days = 1) => Timestamp.fromMillis(Date.now() - days * DAY);
+
+function baseEvent(uid, extra = {}) {
+    return {
+        name: 'テスト飲み会', date: '2026-12-24', startTime: '19:00', endTime: '21:00',
+        fee: '5,000円', location: '居酒屋', address: '東京都', shopUrl: 'https://example.com/',
+        description: '', categories: [], deadline: '', deadlineAt: null,
+        expireAt: future(), ownerUid: uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+        ...extra,
+    };
+}
+
+// アプリと同じ手順でイベントを作成する
+async function createEvent(db, uid, id = 'ev1', pin = '1234', extra = {}) {
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'events', id), baseEvent(uid, extra));
+    batch.set(doc(db, 'events', id, 'private', 'admin'), { pin });
+    batch.set(doc(db, 'events', id, 'admins', uid), { pin, createdAt: serverTimestamp() });
+    return batch.commit();
+}
+
+// ルールを無視してデータを置く（旧データの再現など）
+async function seed(fn) {
+    await env.withSecurityRulesDisabled(async (ctx) => fn(ctx.firestore()));
+}
+
+test('イベント作成：パスワード・管理者登録と一括なら成功', async () => {
+    const db = env.authenticatedContext('alice').firestore();
+    await assertSucceeds(createEvent(db, 'alice'));
+});
+
+test('イベント作成：ログインしていないと失敗', async () => {
+    const db = env.unauthenticatedContext().firestore();
+    await assertFails(createEvent(db, 'alice'));
+});
+
+test('イベント作成：本体にパスワードを入れると失敗', async () => {
+    const db = env.authenticatedContext('alice').firestore();
+    await assertFails(createEvent(db, 'alice', 'ev1', '1234', { pin: '1234' }));
+});
+
+test('イベント作成：パスワードなしの単独作成は失敗', async () => {
+    const db = env.authenticatedContext('alice').firestore();
+    await assertFails(setDoc(doc(db, 'events', 'ev1'), baseEvent('alice')));
+});
+
+test('パスワードは誰も読めない（作成者でも）', async () => {
+    await createEvent(env.authenticatedContext('alice').firestore(), 'alice');
+    await assertFails(getDoc(doc(env.authenticatedContext('alice').firestore(), 'events', 'ev1', 'private', 'admin')));
+    await assertFails(getDoc(doc(env.authenticatedContext('bob').firestore(), 'events', 'ev1', 'private', 'admin')));
+});
+
+test('他人の管理者登録（パスワード入り）は読めない', async () => {
+    await createEvent(env.authenticatedContext('alice').firestore(), 'alice');
+    const bob = env.authenticatedContext('bob').firestore();
+    await assertFails(getDoc(doc(bob, 'events', 'ev1', 'admins', 'alice')));
+    await assertFails(getDocs(collection(bob, 'events', 'ev1', 'admins')));
+    await assertSucceeds(getDoc(doc(bob, 'events', 'ev1', 'admins', 'bob')));
+});
+
+test('イベント本体は誰でも見られるが、一覧取得はできない', async () => {
+    await createEvent(env.authenticatedContext('alice').firestore(), 'alice');
+    const anon = env.unauthenticatedContext().firestore();
+    await assertSucceeds(getDoc(doc(anon, 'events', 'ev1')));
+    await assertFails(getDocs(collection(anon, 'events')));
+});
+
+test('管理者登録：正しいパスワードなら成功、間違いなら失敗', async () => {
+    await createEvent(env.authenticatedContext('alice').firestore(), 'alice');
+    const bob = env.authenticatedContext('bob').firestore();
+    await assertFails(setDoc(doc(bob, 'events', 'ev1', 'admins', 'bob'), { pin: '0000', createdAt: serverTimestamp() }));
+    await assertSucceeds(setDoc(doc(bob, 'events', 'ev1', 'admins', 'bob'), { pin: '1234', createdAt: serverTimestamp() }));
+});
+
+test('管理者登録：他人のuidでは作れない', async () => {
+    await createEvent(env.authenticatedContext('alice').firestore(), 'alice');
+    const bob = env.authenticatedContext('bob').firestore();
+    await assertFails(setDoc(doc(bob, 'events', 'ev1', 'admins', 'carol'), { pin: '1234', createdAt: serverTimestamp() }));
+});
+
+test('イベント編集：管理者のみ', async () => {
+    await createEvent(env.authenticatedContext('alice').firestore(), 'alice');
+    const alice = env.authenticatedContext('alice').firestore();
+    const bob = env.authenticatedContext('bob').firestore();
+    await assertFails(updateDoc(doc(bob, 'events', 'ev1'), { name: '乗っ取り' }));
+    await assertSucceeds(updateDoc(doc(alice, 'events', 'ev1'), { name: '変更後' }));
+    await assertFails(updateDoc(doc(alice, 'events', 'ev1'), { ownerUid: 'bob' }));
+    await assertFails(updateDoc(doc(alice, 'events', 'ev1'), { pin: '9999' }));
+});
+
+test('イベント削除：管理者のみ（一括で名簿・パスワード・管理者登録も削除）', async () => {
+    const alice = env.authenticatedContext('alice').firestore();
+    await createEvent(alice, 'alice');
+    await setDoc(doc(alice, 'events', 'ev1', 'rsvps', 'r1'), { lastName: '山田', status: '〇' });
+    const bob = env.authenticatedContext('bob').firestore();
+    await assertFails(deleteDoc(doc(bob, 'events', 'ev1')));
+    await assertFails(deleteDoc(doc(bob, 'events', 'ev1', 'rsvps', 'r1')));
+
+    await assertSucceeds(deleteDoc(doc(alice, 'events', 'ev1', 'rsvps', 'r1')));
+    const batch = writeBatch(alice);
+    batch.delete(doc(alice, 'events', 'ev1', 'private', 'admin'));
+    batch.delete(doc(alice, 'events', 'ev1'));
+    batch.delete(doc(alice, 'events', 'ev1', 'admins', 'alice'));
+    await assertSucceeds(batch.commit());
+});
+
+test('名簿：締切前は誰でも追加・変更できる', async () => {
+    await createEvent(env.authenticatedContext('alice').firestore(), 'alice');
+    const bob = env.authenticatedContext('bob').firestore();
+    await assertSucceeds(setDoc(doc(bob, 'events', 'ev1', 'rsvps', 'r1'), { lastName: '山田', status: '-', order: 0 }));
+    await assertSucceeds(updateDoc(doc(bob, 'events', 'ev1', 'rsvps', 'r1'), { status: '〇', comment: '遅れます' }));
+});
+
+test('名簿：締切後は一般の人は変更できず、管理者はできる', async () => {
+    const alice = env.authenticatedContext('alice').firestore();
+    await createEvent(alice, 'alice', 'ev1', '1234', { deadline: '2020-01-01', deadlineAt: past() });
+    await seed((db) => setDoc(doc(db, 'events', 'ev1', 'rsvps', 'r1'), { lastName: '山田', status: '-' }));
+    const bob = env.authenticatedContext('bob').firestore();
+    await assertFails(setDoc(doc(bob, 'events', 'ev1', 'rsvps', 'r2'), { lastName: '佐藤', status: '〇' }));
+    await assertFails(updateDoc(doc(bob, 'events', 'ev1', 'rsvps', 'r1'), { status: '〇' }));
+    await assertSucceeds(updateDoc(doc(alice, 'events', 'ev1', 'rsvps', 'r1'), { status: '〇' }));
+});
+
+test('名簿：存在しないイベントには追加できない', async () => {
+    const bob = env.authenticatedContext('bob').firestore();
+    await assertFails(setDoc(doc(bob, 'events', 'nope', 'rsvps', 'r1'), { lastName: '山田' }));
+});
+
+test('期限切れイベントは誰でも削除できる（期限前はできない）', async () => {
+    await createEvent(env.authenticatedContext('alice').firestore(), 'alice', 'ok');
+    await createEvent(env.authenticatedContext('alice').firestore(), 'alice', 'old');
+    await seed(async (db) => {
+        await updateDoc(doc(db, 'events', 'old'), { expireAt: past() });
+        await setDoc(doc(db, 'events', 'old', 'rsvps', 'r1'), { lastName: '山田' });
+        await setDoc(doc(db, 'events', 'ok', 'rsvps', 'r1'), { lastName: '山田' });
+    });
+    const bob = env.authenticatedContext('bob').firestore();
+    await assertFails(deleteDoc(doc(bob, 'events', 'ok', 'rsvps', 'r1')));
+    await assertFails(deleteDoc(doc(bob, 'events', 'ok')));
+    await assertSucceeds(deleteDoc(doc(bob, 'events', 'old', 'rsvps', 'r1')));
+    await assertSucceeds(deleteDoc(doc(bob, 'events', 'old', 'private', 'admin')));
+    await assertSucceeds(deleteDoc(doc(bob, 'events', 'old')));
+});
+
+test('旧データの移行：本体のパスワードを private に移して本体から消せる', async () => {
+    await seed((db) => setDoc(doc(db, 'events', 'legacy'), {
+        name: '旧イベント', date: '2026-12-24', pin: '5678', categories: [], createdAt: Timestamp.now(),
+    }));
+    const bob = env.authenticatedContext('bob').firestore();
+    const migrate = (pin) => {
+        const batch = writeBatch(bob);
+        batch.set(doc(bob, 'events', 'legacy', 'private', 'admin'), { pin });
+        batch.set(doc(bob, 'events', 'legacy', 'admins', 'bob'), { pin, createdAt: serverTimestamp() });
+        batch.update(doc(bob, 'events', 'legacy'), { pin: deleteField(), expireAt: future(), updatedAt: serverTimestamp() });
+        return batch.commit();
+    };
+    await assertFails(migrate('0000'));
+    await assertSucceeds(migrate('5678'));
+    const snap = await getDoc(doc(bob, 'events', 'legacy'));
+    if ('pin' in snap.data()) throw new Error('pin が残っている');
+});
+
+test('パスワードの上書き・後からの作成はできない', async () => {
+    await createEvent(env.authenticatedContext('alice').firestore(), 'alice');
+    const alice = env.authenticatedContext('alice').firestore();
+    await assertFails(setDoc(doc(alice, 'events', 'ev1', 'private', 'admin'), { pin: '0000' }));
+});

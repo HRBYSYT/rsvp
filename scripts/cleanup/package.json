@@ -1,0 +1,11 @@
+{
+  "name": "rsvp-cleanup",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node cleanup.mjs"
+  },
+  "dependencies": {
+    "firebase-admin": "12.7.0"
+  }
+}
