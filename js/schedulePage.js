@@ -61,6 +61,11 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
 
     document.title = eventData.name || '日程調整';
 
+    // パソコンでは横幅を広く使う（回答者が多くても一度に見られるように）
+    const pageWrap = document.getElementById('pageWrap');
+    if (pageWrap) pageWrap.classList.add('lg:max-w-6xl');
+    appDiv.classList.add('lg:max-w-none');
+
     const deadlineHTML = eventData.deadline
         ? `${escapeHTML(formatDateDisplay(eventData.deadline))} 23:59まで${isClosed() ? ' <span class="ml-1 text-xs font-bold text-white bg-stone-500 px-1.5 py-0.5 rounded-sm">締切済み</span>' : ''}`
         : '無期限';
@@ -125,7 +130,7 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
             <span id="answerCount" class="text-xs md:text-sm font-bold text-stone-500"></span>
         </div>
         <p class="text-[10px] text-stone-400 mb-1 pl-1 leading-snug">※名前を押すと、その人の回答を修正できます。<span class="bg-emerald-50 border border-emerald-100 px-1">色付きの日程</span>は〇が一番多い日程です。表に入りきらないときは、横にスクロールできます。</p>
-        <div id="tableContainer" class="bg-white border border-stone-200 rounded-sm shadow-sm overflow-x-auto">
+        <div id="tableContainer" class="bg-white border border-stone-200 rounded-sm shadow-sm overflow-x-auto overscroll-x-none">
             <div class="text-center text-stone-400 text-xs py-6">読み込み中...</div>
         </div>
 
