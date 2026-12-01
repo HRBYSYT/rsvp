@@ -1,7 +1,7 @@
 // 割り勘の計算のテスト（実行: npm run test:unit）
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { splitShares, computeBalances, computeTransfers } from '../js/settle.js';
+import { splitShares, expenseShares, checkFixedShares, computeBalances, computeTransfers } from '../js/settle.js';
 
 const total = (m) => [...m.values()].reduce((a, b) => a + b, 0);
 
@@ -44,4 +44,21 @@ test('精算済みの支払いは差し引かれる', () => {
     assert.deepEqual(t, [{ from: 'b', to: 'a', amount: 2000 }]);
     t = computeTransfers(computeBalances(['a', 'b'], expenses, [{ from: 'b', to: 'a', amount: 2000 }]));
     assert.deepEqual(t, []);
+});
+
+test('負担額の指定：指定した人はその額、残りは均等', () => {
+    const e = { amount: 10000, payerId: 'a', participantIds: ['a', 'b', 'c'], fixedShares: { b: 3000 } };
+    const s = expenseShares(e);
+    assert.deepEqual(Object.fromEntries(s), { a: 3500, b: 3000, c: 3500 });
+    const all = expenseShares({ amount: 10000, payerId: 'a', participantIds: ['a', 'b'], fixedShares: { a: 3000, b: 7000 } });
+    assert.deepEqual(Object.fromEntries(all), { a: 3000, b: 7000 });
+    const t = computeTransfers(computeBalances(['a', 'b'], [{ amount: 10000, payerId: 'a', participantIds: ['a', 'b'], fixedShares: { a: 3000, b: 7000 } }]));
+    assert.deepEqual(t, [{ from: 'b', to: 'a', amount: 7000 }]);
+});
+
+test('負担額の指定：合計が合わないときはエラー', () => {
+    assert.equal(checkFixedShares(10000, ['a', 'b'], { a: 3000, b: 7000 }), null);
+    assert.equal(checkFixedShares(10000, ['a', 'b', 'c'], { a: 3000 }), null);
+    assert.match(checkFixedShares(10000, ['a', 'b'], { a: 3000, b: 6000 }), /合いません/);
+    assert.match(checkFixedShares(10000, ['a', 'b'], { a: 11000 }), /超えています/);
 });

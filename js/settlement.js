@@ -5,12 +5,12 @@
 //
 // メンバーは呼び出し側から setMembers で渡す（割り勘ページ: 登録したメンバー / 出欠確認: 参加〇の人）
 import {
-    collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot, serverTimestamp,
+    collection, doc, addDoc, updateDoc, deleteDoc, deleteField, onSnapshot, serverTimestamp,
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 import { db } from './firebase.js';
 import { escapeHTML, randomName, formatFeeInput } from './utils.js';
 import { showModal, svgEdit } from './ui.js';
-import { splitShares, computeBalances, computeTransfers } from './settle.js';
+import { splitShares, expenseShares, checkFixedShares, computeBalances, computeTransfers } from './settle.js';
 
 export const MAX_AMOUNT = 10000000;
 const yen = (n) => `${n.toLocaleString()}円`;
@@ -29,6 +29,7 @@ export function setupSettlement({ root, eventId, heading = '割り勘・精算',
     let expenses = [];
     let payments = [];
     let editingId = null;      // 編集中の立て替え（新規なら null）
+    let readFixed = () => ({}); // 入力中の「負担額の指定」を読み取る（フォームを開くたびに差し替え）
 
     root.innerHTML = `
         <div class="mb-3 border-b-2 border-stone-300 pb-2 flex items-end justify-between gap-3">
@@ -80,6 +81,9 @@ export function setupSettlement({ root, eventId, heading = '割り勘・精算',
         }
         const checked = new Set(expense ? expense.participantIds : choices.map((m) => m.id));
         const payerId = expense ? expense.payerId : '';
+        // 負担額を指定した人の入力値（id → 数字の文字列）
+        const fixedInput = new Map(Object.entries((expense && expense.fixedShares) || {}).map(([id, v]) => [id, String(v)]));
+        const hasFixed = fixedInput.size > 0;
 
         form.innerHTML = `
             <div class="space-y-3 text-sm max-w-xl mx-auto">
@@ -118,6 +122,14 @@ export function setupSettlement({ root, eventId, heading = '割り勘・精算',
                             </label>`).join('')}
                     </div>
                     <p data-s="perPerson" class="text-xs text-stone-500 mt-1"></p>
+                    <label class="mt-2 flex items-center gap-1.5 text-xs font-bold text-stone-600 cursor-pointer select-none w-fit">
+                        <input type="checkbox" data-s="customToggle" class="accent-[#7B2C3A]" ${hasFixed ? 'checked' : ''}> 人によって負担額を変える
+                    </label>
+                    <div data-s="customArea" class="hidden mt-2 bg-white border border-stone-200 rounded-sm p-2">
+                        <p class="text-[10px] md:text-xs text-stone-500 mb-2 leading-snug">金額を入れた人はその額、空欄の人は残りを均等に割ります。</p>
+                        <div data-s="customList" class="space-y-1.5"></div>
+                        <p data-s="customSum" class="text-xs font-bold mt-2"></p>
+                    </div>
                 </div>
                 <div class="flex gap-2">
                     <button data-s="submit" type="button" class="flex-1 bg-[#7B2C3A] text-white font-bold py-2.5 rounded-sm hover:bg-[#5A1F29] transition shadow-sm disabled:opacity-60">${expense ? '修正を保存する' : '記録する'}</button>
@@ -130,18 +142,74 @@ export function setupSettlement({ root, eventId, heading = '割り勘・精算',
         addBtn.textContent = '－ 閉じる';
 
         const amountEl = $('amount');
+        const getAmount = () => Number(amountEl.value.replace(/[^0-9]/g, '')) || 0;
+        const checkedIds = () => [...form.querySelectorAll('[data-s="participant"]:checked')].map((c) => c.value);
+        const customOn = () => $('customToggle').checked;
+
+        // 金額指定の欄：数字の入った人だけを取り出す
+        readFixed = () => {
+            const fixed = {};
+            if (!customOn()) return fixed;
+            checkedIds().forEach((id) => {
+                const v = (fixedInput.get(id) || '').replace(/[^0-9]/g, '');
+                if (v !== '') fixed[id] = Number(v);
+            });
+            return fixed;
+        };
+
+        // 空欄の人に入る金額（自動）と、合計のチェックを表示
+        const updateCustom = () => {
+            const amount = getAmount();
+            const ids = checkedIds();
+            const fixed = readFixed();
+            const shares = expenseShares({ amount, payerId: $('payer').value, participantIds: ids, fixedShares: fixed });
+            form.querySelectorAll('[data-custom]').forEach((inp) => {
+                const id = inp.getAttribute('data-custom');
+                inp.placeholder = id in fixed ? '' : `自動 ${(shares.get(id) || 0).toLocaleString()}`;
+            });
+            const err = amount ? checkFixedShares(amount, ids, fixed) : null;
+            const sumEl = $('customSum');
+            if (!amount) { sumEl.textContent = '先に金額を入れてください。'; sumEl.className = 'text-xs font-bold mt-2 text-stone-400'; }
+            else if (err) { sumEl.textContent = err; sumEl.className = 'text-xs font-bold mt-2 text-rose-600'; }
+            else { sumEl.textContent = `✓ 合計 ${yen(amount)} になっています`; sumEl.className = 'text-xs font-bold mt-2 text-emerald-700'; }
+        };
+
+        const renderCustom = () => {
+            $('customArea').classList.toggle('hidden', !customOn());
+            if (!customOn()) return;
+            const ids = new Set(checkedIds());
+            $('customList').innerHTML = choices.filter((m) => ids.has(m.id)).map((m) => `
+                <div class="flex items-center gap-2">
+                    <span class="flex-1 min-w-0 truncate text-stone-700">${escapeHTML(m.name)}</span>
+                    <input type="text" inputmode="numeric" pattern="[0-9]*" data-custom="${escapeHTML(m.id)}" name="${randomName()}" autocomplete="off" class="w-32 border border-stone-300 rounded-sm p-1.5 text-base text-right focus:outline-none focus:border-[#7B2C3A] bg-white" value="${escapeHTML(formatFeeInput(fixedInput.get(m.id) || ''))}">
+                    <span class="text-stone-600 text-xs">円</span>
+                </div>`).join('') || '<p class="text-xs text-stone-400">「誰の分？」を選んでください。</p>';
+            form.querySelectorAll('[data-custom]').forEach((inp) => {
+                inp.addEventListener('input', () => {
+                    inp.value = formatFeeInput(inp.value);
+                    fixedInput.set(inp.getAttribute('data-custom'), inp.value);
+                    updateCustom();
+                });
+            });
+            updateCustom();
+        };
+
         const updatePerPerson = () => {
-            const amount = Number(amountEl.value.replace(/[^0-9]/g, '')) || 0;
-            const ids = [...form.querySelectorAll('[data-s="participant"]:checked')].map((c) => c.value);
+            const amount = getAmount();
+            const ids = checkedIds();
             const shares = [...splitShares(amount, ids, $('payer').value).values()];
-            if (!amount || ids.length === 0) { $('perPerson').textContent = ''; return; }
-            const min = Math.min(...shares);
-            const max = Math.max(...shares);
-            $('perPerson').textContent = `${ids.length}人で割ると、1人 ${min === max ? yen(min) : `${yen(min)}〜${yen(max)}`}`;
+            if (customOn() || !amount || ids.length === 0) { $('perPerson').textContent = ''; }
+            else {
+                const min = Math.min(...shares);
+                const max = Math.max(...shares);
+                $('perPerson').textContent = `${ids.length}人で割ると、1人 ${min === max ? yen(min) : `${yen(min)}〜${yen(max)}`}`;
+            }
+            renderCustom();
         };
         amountEl.addEventListener('input', () => { amountEl.value = formatFeeInput(amountEl.value); updatePerPerson(); });
         form.querySelectorAll('[data-s="participant"]').forEach((c) => c.addEventListener('change', updatePerPerson));
         $('payer').addEventListener('change', updatePerPerson);
+        $('customToggle').addEventListener('change', updatePerPerson);
         $('checkAll').addEventListener('click', () => { form.querySelectorAll('[data-s="participant"]').forEach((c) => { c.checked = true; }); updatePerPerson(); });
         $('checkNone').addEventListener('click', () => { form.querySelectorAll('[data-s="participant"]').forEach((c) => { c.checked = false; }); updatePerPerson(); });
         $('cancel').addEventListener('click', closeForm);
@@ -166,14 +234,21 @@ export function setupSettlement({ root, eventId, heading = '割り勘・精算',
         if (amount > MAX_AMOUNT) return showModal('alert', '入力エラー', `金額は${yen(MAX_AMOUNT)}までです。`);
         if (!payerId) return showModal('alert', '入力エラー', '立て替えた人を選んでください。');
         if (participantIds.length === 0) return showModal('alert', '入力エラー', '「誰の分？」を1人以上選んでください。');
+        const fixedShares = readFixed();
+        const fixedError = checkFixedShares(amount, participantIds, fixedShares);
+        if (fixedError) return showModal('alert', '入力エラー', fixedError);
+        const hasFixed = Object.keys(fixedShares).length > 0;
 
         const btn = $('submit');
         btn.disabled = true;
         btn.textContent = '保存中...';
         try {
             const data = { title, amount, payerId, participantIds, updatedAt: serverTimestamp() };
-            if (editingId) await updateDoc(doc(expensesRef, editingId), data);
-            else await addDoc(expensesRef, { ...data, createdAt: serverTimestamp() });
+            if (editingId) {
+                await updateDoc(doc(expensesRef, editingId), { ...data, fixedShares: hasFixed ? fixedShares : deleteField() });
+            } else {
+                await addDoc(expensesRef, { ...data, ...(hasFixed ? { fixedShares } : {}), createdAt: serverTimestamp() });
+            }
             closeForm();
         } catch (e) {
             console.error(e);
@@ -281,6 +356,10 @@ export function setupSettlement({ root, eventId, heading = '割り勘・精算',
                         <div class="text-[11px] md:text-xs text-stone-500 leading-snug mt-0.5">
                             <span class="font-bold text-stone-600">${escapeHTML(nameOf(e.payerId))}</span> が立て替え ／ ${who}の分
                         </div>
+                        ${e.fixedShares && Object.keys(e.fixedShares).length ? `
+                        <div class="text-[11px] md:text-xs text-[#7B2C3A] leading-snug mt-0.5">
+                            負担額：${[...expenseShares(e)].map(([id, v]) => `${escapeHTML(nameOf(id))} ${yen(v)}`).join('・')}
+                        </div>` : ''}
                     </div>
                     <div class="shrink-0 text-right">
                         <div class="font-bold text-stone-800">${yen(e.amount)}</div>

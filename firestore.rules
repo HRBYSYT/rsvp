@@ -112,11 +112,13 @@ service cloud.firestore {
     }
 
     function validExpense(data) {
-      return data.keys().hasOnly(['title', 'amount', 'payerId', 'participantIds', 'createdAt', 'updatedAt'])
+      return data.keys().hasOnly(['title', 'amount', 'payerId', 'participantIds', 'fixedShares', 'createdAt', 'updatedAt'])
         && data.title is string && data.title.size() <= 100
         && data.amount is int && data.amount > 0 && data.amount <= 10000000
         && data.payerId is string && data.payerId.size() > 0 && data.payerId.size() <= 40
-        && data.participantIds is list && data.participantIds.size() > 0 && data.participantIds.size() <= 100;
+        && data.participantIds is list && data.participantIds.size() > 0 && data.participantIds.size() <= 100
+        // 人によって負担額を変えるとき { メンバーID: 金額 }
+        && (!('fixedShares' in data) || (data.fixedShares is map && data.fixedShares.size() <= 100));
     }
 
     function validPayment(data) {

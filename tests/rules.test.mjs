@@ -290,6 +290,8 @@ test('割り勘：作成でき、誰でも立て替えを記録・修正・削�
     const bob = env.authenticatedContext('bob').firestore();
     const ref = doc(bob, 'events', 'wk', 'expenses', 'e1');
     await assertSucceeds(setDoc(ref, expense()));
+    await assertSucceeds(setDoc(doc(bob, 'events', 'wk', 'expenses', 'e7'), expense({ amount: 10000, fixedShares: { m1: 3000, m2: 7000 } })));
+    await assertFails(setDoc(doc(bob, 'events', 'wk', 'expenses', 'e8'), expense({ fixedShares: 'x' })));
     await assertSucceeds(updateDoc(ref, { amount: 13000, updatedAt: serverTimestamp() }));
     await assertSucceeds(deleteDoc(ref));
     // ログインしていない・不正な値は不可

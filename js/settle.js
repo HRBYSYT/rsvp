@@ -24,6 +24,30 @@ export function splitShares(amount, participantIds, payerId) {
     return shares;
 }
 
+// 1件の立て替えの、各参加者の負担額
+// fixedShares（{ メンバーID: 金額 }）で金額を指定した人はその額、残りの人は残りの金額を均等に割る
+export function expenseShares(e) {
+    const ids = (e.participantIds || []).filter((id, i, a) => a.indexOf(id) === i);
+    const fixed = e.fixedShares || {};
+    const isFixed = (id) => Number.isInteger(fixed[id]) && fixed[id] >= 0;
+    const fixedIds = ids.filter(isFixed);
+    const others = ids.filter((id) => !isFixed(id));
+    const fixedSum = fixedIds.reduce((sum, id) => sum + fixed[id], 0);
+    const shares = splitShares(Math.max(0, e.amount - fixedSum), others, e.payerId);
+    fixedIds.forEach((id) => shares.set(id, fixed[id]));
+    return new Map(ids.map((id) => [id, shares.get(id) || 0]));
+}
+
+// 金額指定の入力チェック。問題なければ null、あればメッセージ
+export function checkFixedShares(amount, participantIds, fixedShares) {
+    const ids = participantIds.filter((id) => Number.isInteger(fixedShares[id]));
+    const sum = ids.reduce((s, id) => s + fixedShares[id], 0);
+    const restCount = participantIds.length - ids.length;
+    if (sum > amount) return `指定した金額の合計（${sum.toLocaleString()}円）が、金額（${amount.toLocaleString()}円）を超えています。`;
+    if (restCount === 0 && sum !== amount) return `指定した金額の合計（${sum.toLocaleString()}円）が、金額（${amount.toLocaleString()}円）と合いません。あと${(amount - sum).toLocaleString()}円です。`;
+    return null;
+}
+
 // メンバーごとの 立て替えた額・負担額・収支
 export function computeBalances(memberIds, expenses, payments = []) {
     const rows = new Map();
@@ -35,7 +59,7 @@ export function computeBalances(memberIds, expenses, payments = []) {
     expenses.forEach((e) => {
         if (!(e.amount > 0) || !e.payerId) return;
         row(e.payerId).paid += e.amount;
-        splitShares(e.amount, e.participantIds || [], e.payerId).forEach((share, id) => { row(id).owed += share; });
+        expenseShares(e).forEach((share, id) => { row(id).owed += share; });
     });
     payments.forEach((p) => {
         if (!(p.amount > 0)) return;
