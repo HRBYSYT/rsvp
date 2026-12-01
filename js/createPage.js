@@ -4,6 +4,7 @@ import { db } from './firebase.js';
 import { showModal } from './ui.js';
 import { eventFormHTML, setupEventForm, readEventForm } from './eventForm.js';
 import { scheduleFormHTML, setupScheduleForm, readScheduleForm } from './scheduleForm.js';
+import { warikanFormHTML, setupWarikanForm, readWarikanForm } from './warikanForm.js';
 
 const MODES = {
     rsvp: {
@@ -24,20 +25,30 @@ const MODES = {
         setup: (form) => setupScheduleForm(form),
         read: (form) => readScheduleForm(form, { includePin: true }),
     },
+    warikan: {
+        label: '割り勘',
+        sub: '立て替えを精算',
+        note: '旅行や集まりで誰かが立て替えたお金を記録すると、誰が誰にいくら払えばよいかを自動で計算します。',
+        button: '割り勘ページを作成する',
+        html: () => warikanFormHTML({}, { includePin: true }),
+        setup: (form) => setupWarikanForm(form),
+        read: (form) => readWarikanForm(form, { includePin: true }),
+    },
 };
 
 export function renderCreateEventPage(appDiv, user) {
     document.title = "新規イベント作成";
 
-    const initialMode = new URLSearchParams(window.location.search).get('new') === 'schedule' ? 'schedule' : 'rsvp';
+    const requested = new URLSearchParams(window.location.search).get('new');
+    const initialMode = MODES[requested] ? requested : 'rsvp';
 
     appDiv.innerHTML = `
         <h1 class="text-xl md:text-2xl font-bold mb-5 text-center text-[#7B2C3A] tracking-wider">新規イベント作成</h1>
-        <div class="grid grid-cols-2 gap-2 mb-3 px-1" role="tablist">
+        <div class="grid grid-cols-3 gap-1.5 md:gap-2 mb-3 px-1" role="tablist">
             ${Object.entries(MODES).map(([key, m]) => `
-                <button type="button" role="tab" data-mode="${key}" class="mode-tab py-2.5 px-2 rounded-sm border-2 transition text-center">
+                <button type="button" role="tab" data-mode="${key}" class="mode-tab py-2.5 px-1 md:px-2 rounded-sm border-2 transition text-center">
                     <span class="block font-bold text-sm md:text-base tracking-wider">${m.label}</span>
-                    <span class="block text-[10px] md:text-xs mt-0.5 opacity-80">${m.sub}</span>
+                    <span class="block text-[9px] md:text-xs mt-0.5 opacity-80 leading-tight">${m.sub}</span>
                 </button>`).join('')}
         </div>
         <p id="modeNote" class="text-xs text-stone-500 mb-5 px-1 leading-relaxed"></p>

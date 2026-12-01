@@ -9,6 +9,8 @@ rules_version = '2';
 //   events/{eventId}/admins/{uid}      … 管理者として認証済みの端末（匿名ログインのuid）
 //   events/{eventId}/rsvps/{rsvpId}    … 名簿（出欠確認）
 //   events/{eventId}/answers/{answerId} … 日程調整の回答（type == 'schedule' のイベントのみ）
+//   events/{eventId}/expenses/{id}      … 割り勘：立て替えの記録（出欠確認・割り勘のイベント）
+//   events/{eventId}/payments/{id}      … 割り勘：精算済みの支払い
 //
 // 【管理者の仕組み】
 //   正しいパスワードを付けて admins/{自分のuid} を作成できた端末だけが管理者。
@@ -75,7 +77,8 @@ service cloud.firestore {
         && optString(data, 'description', 10000)
         && (!('categories' in data) || (data.categories is list && data.categories.size() <= 50))
         // 種類：出欠確認（rsvp。旧データは type 無し）／日程調整（schedule）
-        && (!('type' in data) || data.type in ['rsvp', 'schedule'])
+        && (!('type' in data) || data.type in ['rsvp', 'schedule', 'warikan'])
+        && (!('members' in data) || (data.members is list && data.members.size() <= 50))
         && (!('candidates' in data) || (data.candidates is list && data.candidates.size() <= 30))
         && optString(data, 'decidedId', 40);
     }
@@ -106,6 +109,27 @@ service cloud.firestore {
         && (data.get('lastName', '') != '' || data.get('firstName', '') != '' || data.get('name', '') != '')
         && data.answers is map && data.answers.size() <= 30
         && optString(data, 'comment', 1000);
+    }
+
+    function validExpense(data) {
+      return data.keys().hasOnly(['title', 'amount', 'payerId', 'participantIds', 'createdAt', 'updatedAt'])
+        && data.title is string && data.title.size() <= 100
+        && data.amount is int && data.amount > 0 && data.amount <= 10000000
+        && data.payerId is string && data.payerId.size() > 0 && data.payerId.size() <= 40
+        && data.participantIds is list && data.participantIds.size() > 0 && data.participantIds.size() <= 100;
+    }
+
+    function validPayment(data) {
+      return data.keys().hasOnly(['from', 'to', 'amount', 'createdAt'])
+        && data.from is string && data.from.size() > 0 && data.from.size() <= 40
+        && data.to is string && data.to.size() > 0 && data.to.size() <= 40
+        && data.from != data.to
+        && data.amount is int && data.amount > 0 && data.amount <= 10000000;
+    }
+
+    // 割り勘が使えるイベント（日程調整では使わない）
+    function canSettle(eventId) {
+      return exists(eventPath(eventId)) && get(eventPath(eventId)).data.get('type', 'rsvp') != 'schedule';
     }
 
     function isSchedule(eventId) {
@@ -191,6 +215,21 @@ service cloud.firestore {
           && (isOpen(get(eventPath(eventId)).data) || isAdmin(eventId));
         allow delete: if isAdmin(eventId)
           || (exists(eventPath(eventId)) && isExpired(get(eventPath(eventId)).data));
+      }
+
+      // ---- 割り勘：立て替えの記録・精算済みの支払い ----
+      // ログイン不要の共有ツールのため、URLを知っている人なら誰でも記録・修正・削除できる
+      match /expenses/{expenseId} {
+        allow read: if true;
+        allow create, update: if signedIn() && canSettle(eventId) && validExpense(request.resource.data);
+        allow delete: if (signedIn() && exists(eventPath(eventId)))
+          || (exists(eventPath(eventId)) && isExpired(get(eventPath(eventId)).data));
+      }
+      match /payments/{paymentId} {
+        allow read: if true;
+        allow create: if signedIn() && canSettle(eventId) && validPayment(request.resource.data);
+        allow update: if false;
+        allow delete: if signedIn() && exists(eventPath(eventId));
       }
     }
   }

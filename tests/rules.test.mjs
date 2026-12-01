@@ -277,3 +277,45 @@ test('削除前のパスワード再確認：正しいパスワードのとき�
     const bob = env.authenticatedContext('bob').firestore();
     await assertFails(updateDoc(doc(bob, 'events', 'ev1', 'admins', 'alice'), { pin: '1234', createdAt: serverTimestamp() }));
 });
+
+// ===== 割り勘 =====
+
+const warikanExtra = {
+    type: 'warikan', date: '', members: [{ id: 'm1', name: '山田' }, { id: 'm2', name: '佐藤' }],
+};
+const expense = (extra = {}) => ({ title: 'お店代', amount: 12000, payerId: 'm1', participantIds: ['m1', 'm2'], createdAt: serverTimestamp(), updatedAt: serverTimestamp(), ...extra });
+
+test('割り勘：作成でき、誰でも立て替えを記録・修正・削除できる', async () => {
+    await assertSucceeds(createEvent(env.authenticatedContext('alice').firestore(), 'alice', 'wk', '1234', warikanExtra));
+    const bob = env.authenticatedContext('bob').firestore();
+    const ref = doc(bob, 'events', 'wk', 'expenses', 'e1');
+    await assertSucceeds(setDoc(ref, expense()));
+    await assertSucceeds(updateDoc(ref, { amount: 13000, updatedAt: serverTimestamp() }));
+    await assertSucceeds(deleteDoc(ref));
+    // ログインしていない・不正な値は不可
+    await assertFails(setDoc(doc(env.unauthenticatedContext().firestore(), 'events', 'wk', 'expenses', 'e2'), expense()));
+    await assertFails(setDoc(doc(bob, 'events', 'wk', 'expenses', 'e3'), expense({ amount: 0 })));
+    await assertFails(setDoc(doc(bob, 'events', 'wk', 'expenses', 'e4'), expense({ amount: 12.5 })));
+    await assertFails(setDoc(doc(bob, 'events', 'wk', 'expenses', 'e5'), expense({ participantIds: [] })));
+    await assertFails(setDoc(doc(bob, 'events', 'wk', 'expenses', 'e6'), expense({ memo: 'x' })));
+});
+
+test('割り勘：精算済みの記録は作成・削除できるが、書き換えはできない', async () => {
+    await createEvent(env.authenticatedContext('alice').firestore(), 'alice', 'wk', '1234', warikanExtra);
+    const bob = env.authenticatedContext('bob').firestore();
+    const ref = doc(bob, 'events', 'wk', 'payments', 'p1');
+    await assertSucceeds(setDoc(ref, { from: 'm2', to: 'm1', amount: 6000, createdAt: serverTimestamp() }));
+    await assertFails(updateDoc(ref, { amount: 1 }));
+    await assertSucceeds(deleteDoc(ref));
+    await assertFails(setDoc(doc(bob, 'events', 'wk', 'payments', 'p2'), { from: 'm1', to: 'm1', amount: 100 }));
+});
+
+test('割り勘：出欠確認のイベントでも使えるが、日程調整では使えない', async () => {
+    const alice = env.authenticatedContext('alice').firestore();
+    await createEvent(alice, 'alice');
+    await createEvent(alice, 'alice', 'sc', '1234', scheduleExtra);
+    const bob = env.authenticatedContext('bob').firestore();
+    await assertSucceeds(setDoc(doc(bob, 'events', 'ev1', 'expenses', 'e1'), expense({ payerId: 'r1', participantIds: ['r1', 'r2'] })));
+    await assertFails(setDoc(doc(bob, 'events', 'sc', 'expenses', 'e1'), expense()));
+    await assertFails(setDoc(doc(bob, 'events', 'nope', 'expenses', 'e1'), expense()));
+});

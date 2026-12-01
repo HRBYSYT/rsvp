@@ -5,8 +5,8 @@ import {
 import { db } from './firebase.js';
 import { showModal } from './ui.js';
 
-// イベントの下にある回答データの種類（名簿・日程調整の回答）
-const CHILD_COLLECTIONS = ['rsvps', 'answers'];
+// イベントの下にある回答データの種類（名簿・日程調整の回答・割り勘の記録）
+const CHILD_COLLECTIONS = ['rsvps', 'answers', 'expenses', 'payments'];
 
 // 一括書き込みは500件までなので分割して削除
 export async function deleteDocsInChunks(refs) {

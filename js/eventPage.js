@@ -4,7 +4,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 import { db } from './firebase.js';
 import {
-    escapeHTML, normalizeShopUrl, formatDateDisplay, formatDateJa, getExpireAt, isDeadlinePassed, RETENTION_DAYS,
+    escapeHTML, normalizeShopUrl, formatDateDisplay, formatDateJa, getExpireAt, isDeadlinePassed, normalizeStatus, RETENTION_DAYS,
 } from './utils.js';
 import { showModal, showManualCopy, svgEdit } from './ui.js';
 import { eventFormHTML, setupEventForm, readEventForm } from './eventForm.js';
@@ -13,6 +13,8 @@ import { lineShareUrl } from './share.js';
 import { calendarSectionHTML, setupCalendarButtons, setupCopyButton, btnSm } from './pageParts.js';
 import { checkAdminDevice, createAdminGate, deleteExpiredEvent, setupDeleteButton } from './admin.js';
 import { renderSchedulePage } from './schedulePage.js';
+import { renderWarikanPage } from './warikanPage.js';
+import { setupSettlement } from './settlement.js';
 
 export async function renderEventPage(appDiv, id, user) {
     appDiv.innerHTML = `<div class="text-center text-stone-500 py-10">読み込み中...</div>`;
@@ -54,6 +56,10 @@ export async function renderEventPage(appDiv, id, user) {
 
     if (eventData.type === 'schedule') {
         renderSchedulePage({ appDiv, id, user, eventData, expireAt, eventUrl, ensureAdmin, requirePin });
+        return;
+    }
+    if (eventData.type === 'warikan') {
+        renderWarikanPage({ appDiv, id, user, eventData, expireAt, eventUrl, ensureAdmin, requirePin });
         return;
     }
 
@@ -124,6 +130,15 @@ export async function renderEventPage(appDiv, id, user) {
 
         <div id="rosterRoot"></div>
 
+        <!-- 割り勘・精算（二次会やお店代の立て替えなど。記録が無いうちは閉じておく） -->
+        <div class="mt-10">
+            <button id="settlementToggle" type="button" class="w-full flex items-center justify-between gap-2 bg-white border border-stone-200 rounded-sm px-3 py-2.5 text-sm font-bold text-stone-700 hover:border-[#7B2C3A] transition">
+                <span>割り勘・精算 <span class="text-xs font-normal text-stone-500">（お店代などを誰かが立て替えたとき）</span></span>
+                <span id="settlementToggleMark" class="text-[#7B2C3A]">＋</span>
+            </button>
+            <div id="settlementRoot" class="hidden mt-4"></div>
+        </div>
+
         <div class="mt-10 pt-6 border-t border-stone-200 flex flex-col items-center gap-4">
             <p class="text-[10px] md:text-xs text-stone-500 text-center leading-relaxed">
                 このイベントは <span class="font-bold">${escapeHTML(formatDateJa(expireAt))}</span> 以降に、名簿も含めて自動で削除されます。<br>
@@ -134,6 +149,26 @@ export async function renderEventPage(appDiv, id, user) {
         </div>
     `;
 
+    const settlementRoot = document.getElementById('settlementRoot');
+    const toggleSettlement = (open) => {
+        settlementRoot.classList.toggle('hidden', !open);
+        document.getElementById('settlementToggleMark').textContent = open ? '－' : '＋';
+    };
+    let settlementTouched = false;
+    document.getElementById('settlementToggle').addEventListener('click', () => {
+        settlementTouched = true;
+        toggleSettlement(settlementRoot.classList.contains('hidden'));
+    });
+    const settlement = setupSettlement({
+        root: settlementRoot,
+        eventId: id,
+        heading: '立て替え・精算',
+        note: '参加（〇）の人で割り勘します。誰かが立て替えたら記録してください。払い終えたら「精算済みにする」を押してください。',
+        emptyMembersMessage: '出欠が「〇」の人がいると、割り勘の記録ができるようになります。',
+        // 記録があれば最初から開いておく
+        onExpensesChange: (count) => { if (count > 0 && !settlementTouched) toggleSettlement(true); },
+    });
+
     const roster = setupRoster({
         root: document.getElementById('rosterRoot'),
         eventId: id,
@@ -142,6 +177,14 @@ export async function renderEventPage(appDiv, id, user) {
         isClosed,
         fee: eventData.fee || '',
         requestAdmin: () => ensureAdmin('集金チェック'),
+        onData: (list) => {
+            // 割り勘の対象に選べるのは参加（〇）の人。名前は名簿の全員分を渡す（記録に残っている人の表示用）
+            const nameOf = (r) => `${r.lastName || ''} ${r.firstName || ''}`.trim() || '（名前なし）';
+            const attending = list.filter((r) => normalizeStatus(r.status) === '〇')
+                .sort((a, b) => (a.order ?? 999999) - (b.order ?? 999999))
+                .map((r) => ({ id: r.id, name: nameOf(r) }));
+            settlement.setMembers(attending, list.map((r) => [r.id, nameOf(r)]));
+        },
     });
     roster.render();
 

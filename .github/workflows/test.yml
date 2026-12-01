@@ -1,4 +1,4 @@
-# Firestore セキュリティルールのテスト
+# Firestore セキュリティルール・割り勘の計算のテスト
 name: テスト
 
 on:
@@ -6,6 +6,7 @@ on:
     paths:
       - 'firestore.rules'
       - 'tests/**'
+      - 'js/settle.js'
       - 'package.json'
       - 'package-lock.json'
   pull_request:
@@ -28,4 +29,5 @@ jobs:
           distribution: temurin
           java-version: 21
       - run: npm ci
+      - run: npm run test:unit
       - run: npm run test:rules

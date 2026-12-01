@@ -33,7 +33,8 @@ function writeErrorMessage(e, closed) {
 // getAdminMode(): 管理者モード中か / isClosed(): 回答締切を過ぎているか
 // fee: 参加費（"3,000円"）。設定されていると集金チェックが使える
 // requestAdmin(): 管理用パスワードの確認（集金チェックを始めるとき）
-export function setupRoster({ root, eventId, categories, getAdminMode, isClosed, fee = '', requestAdmin }) {
+// onData(名簿): 名簿が届くたびに呼ばれる（割り勘のメンバーに使う）
+export function setupRoster({ root, eventId, categories, getAdminMode, isClosed, fee = '', requestAdmin, onData = null }) {
     const hasCategories = categories.length > 0;
     const feeAmount = parseFeeAmount(fee);
     let collectMode = false; // 集金チェック中（管理者のみ）
@@ -264,6 +265,7 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed,
     onSnapshot(rsvpsRef, (snapshot) => {
         rsvpDataList = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
         requestRender();
+        if (onData) onData(rsvpDataList);
     }, (err) => {
         console.error(err);
         listContainer.innerHTML = `<div class="text-center text-rose-500 text-xs py-6">名簿の読み込みに失敗しました。ページを再読み込みしてください。</div>`;
