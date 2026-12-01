@@ -334,7 +334,8 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed,
         const catWidth = "w-[64px] md:w-[80px]";
         const nameWidth = hasCategories ? "w-[120px] md:w-[160px]" : "w-[150px] md:w-[220px]";
         const statusWidth = "w-[44px] md:w-[56px]";
-        const paidWidth = "w-[36px] md:w-[48px]";
+        // 集金チェック中はコメント列を隠し、集金列を一番右に広く取る（チェックを押しやすく）
+        const paidWidth = collectMode ? "flex-1 min-w-0" : "w-[36px] md:w-[48px] border-r border-stone-200";
         const commentWidth = "flex-1 min-w-0";
 
         const headerHtml = `
@@ -343,8 +344,8 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed,
                 ${hasCategories ? `<div class="${catWidth} border-r border-stone-200 py-1.5 flex justify-center items-center">カテゴリ</div>` : ''}
                 <div class="${nameWidth} border-r border-stone-200 py-1.5 flex justify-center items-center">お名前</div>
                 <div class="${statusWidth} border-r border-stone-200 py-1.5 flex justify-center items-center">出欠</div>
-                ${showCollect ? `<div class="${paidWidth} border-r border-stone-200 py-1.5 flex justify-center items-center">集金</div>` : ''}
-                <div class="${commentWidth} py-1.5 flex justify-center items-center">コメント</div>
+                ${showCollect ? `<div class="${paidWidth} py-1.5 flex justify-center items-center">集金</div>` : ''}
+                ${collectMode ? '' : `<div class="${commentWidth} py-1.5 flex justify-center items-center">コメント</div>`}
             </div>
         `;
 
@@ -453,13 +454,17 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed,
             if (showCollect) {
                 let inner = '';
                 if (canCheckPaid) {
-                    inner = `<input type="checkbox" name="${randomName()}" class="paid-checkbox w-5 h-5 accent-emerald-600 cursor-pointer" data-id="${data.id}" ${data.paid ? 'checked' : ''} aria-label="集金済み">`;
+                    // 集金チェック中は、マス全体を押してもチェックできるようにする
+                    inner = `<label class="${collectMode ? 'w-full self-stretch py-1.5' : ''} flex justify-center items-center gap-2 cursor-pointer select-none">
+                        <input type="checkbox" name="${randomName()}" class="paid-checkbox w-5 h-5 accent-emerald-600 cursor-pointer" data-id="${data.id}" ${data.paid ? 'checked' : ''} aria-label="集金済み">
+                        ${collectMode ? `<span class="text-[11px] md:text-sm font-bold ${data.paid ? 'text-emerald-700' : 'text-stone-400'}">${data.paid ? '集金済み' : '未集金'}</span>` : ''}
+                    </label>`;
                 } else if (data.paid) {
                     inner = `<span class="text-[10px] md:text-xs font-bold text-white bg-emerald-600 px-1 md:px-1.5 py-0.5 rounded-sm">済</span>`;
                 } else if (status === '〇') {
                     inner = `<span class="text-[10px] md:text-xs text-stone-300">未</span>`;
                 }
-                paidHtml = `<div class="${paidWidth} ${cellBorderTop} border-r border-stone-200 shrink-0 flex justify-center items-center">${inner}</div>`;
+                paidHtml = `<div class="${paidWidth} ${cellBorderTop} shrink-0 flex justify-center items-center">${inner}</div>`;
             }
 
             // --- コメント列 ---
@@ -473,7 +478,7 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed,
                 </div>
             `;
 
-            row.innerHTML = dragCellHtml + catCellHtml + nameHtml + statusHtml + paidHtml + commentHtml;
+            row.innerHTML = dragCellHtml + catCellHtml + nameHtml + statusHtml + paidHtml + (collectMode ? '' : commentHtml);
             bodyDiv.appendChild(row);
         });
 
