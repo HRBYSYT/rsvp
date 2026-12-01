@@ -223,7 +223,7 @@ function aboutHTML(p) {
         <h3 class="lp-h3">ほかの機能・ツール</h3>
         <ul class="lp-links">
             ${NAV.filter((n) => n.key !== p.key).map((n) => `<li><a href="${n.path}"><b>${esc(n.label)}</b><span>${esc(n.desc)}</span></a></li>`).join('\n            ')}
-            <li><a href="https://aspect.hrby.jp.net/" target="_blank" rel="noopener"><b>アスペクト比計算ツール</b><span>画像や動画の縦横比・解像度をかんたんに計算（HRBY Tools）</span></a></li>
+            <li><a href="https://hrby.jp.net/"><b>HRBY Tools のほかのツール</b><span>動画編集・デザイン向けの無料ツール「RatioKit」など</span></a></li>
         </ul>
     </section>`;
 }
