@@ -20,9 +20,12 @@ const ansBtnBase = "ans-btn w-10 h-9 md:w-11 flex items-center justify-center ro
 const ansBtnOff = "border-stone-200 bg-white hover:border-stone-400";
 const ansBtnOn = "border-[#7B2C3A] bg-[#F4F1EA]";
 
-function writeErrorMessage(e) {
+// closed: 回答締切を過ぎているか（締切が原因のときだけ締切のメッセージを出す）
+function writeErrorMessage(e, closed) {
     if (e && e.code === 'permission-denied') {
-        return '回答の締切を過ぎているため、保存できませんでした。<br>変更が必要な場合は幹事に連絡してください。';
+        return closed
+            ? '回答の締切を過ぎているため、保存できませんでした。<br>変更が必要な場合は幹事に連絡してください。'
+            : '保存が許可されませんでした。<br>ページを再読み込みして、もう一度お試しください。';
     }
     return '通信エラーが発生しました。電波の良いところでもう一度お試しください。';
 }
@@ -219,7 +222,7 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
             tableContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
         } catch (e) {
             console.error(e);
-            await showModal('alert', 'エラー', writeErrorMessage(e));
+            await showModal('alert', 'エラー', writeErrorMessage(e, isClosed()));
             btn.disabled = false;
             btn.textContent = editingId ? '修正を保存する' : '回答する';
         }

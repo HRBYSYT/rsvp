@@ -19,9 +19,12 @@ const EDITABLE_FIELDS = {
     'cat-dropdown': 'category',
 };
 
-function writeErrorMessage(e) {
+// closed: 回答締切を過ぎているか（締切が原因のときだけ締切のメッセージを出す）
+function writeErrorMessage(e, closed) {
     if (e && e.code === 'permission-denied') {
-        return '回答の締切を過ぎているため、保存できませんでした。<br>変更が必要な場合は幹事に連絡してください。';
+        return closed
+            ? '回答の締切を過ぎているため、保存できませんでした。<br>変更が必要な場合は幹事に連絡してください。'
+            : '保存が許可されませんでした。<br>ページを再読み込みして、もう一度お試しください。';
     }
     return '通信エラーが発生しました。電波の良いところでもう一度お試しください。';
 }
@@ -178,7 +181,7 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed,
             closeRegForm();
         } catch (e) {
             console.error(e);
-            await showModal('alert', 'エラー', writeErrorMessage(e));
+            await showModal('alert', 'エラー', writeErrorMessage(e, isClosed()));
         } finally {
             submitBtn.textContent = "リストに追加する";
             submitBtn.disabled = false;
@@ -199,7 +202,7 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed,
             await updateDoc(doc(rsvpsRef, rsvpId), { [fieldName]: value });
         } catch (err) {
             console.error(err);
-            await showModal('alert', 'エラー', writeErrorMessage(err));
+            await showModal('alert', 'エラー', writeErrorMessage(err, isClosed()));
             render(); // 保存前の内容に戻す
         }
     });
