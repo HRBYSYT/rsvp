@@ -111,3 +111,29 @@ export function formatFeeInput(value) {
     const v = String(value || '').replace(/[^0-9]/g, '');
     return v ? Number(v).toLocaleString() : '';
 }
+
+// 短いランダムなID（日程の候補などに使う）
+export const randomId = () => Math.random().toString(36).substring(2, 10);
+
+const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
+
+// "2026-12-24" → "木"
+export function weekdayJa(dateStr) {
+    return WEEKDAYS[new Date(`${dateStr}T00:00:00Z`).getUTCDay()];
+}
+
+// 日程の候補 { date, startTime } → 短い表記 "12/24(木) 19:00〜" / 長い表記 "2026年12月24日(木) 19:00〜"
+export function formatCandidate(c, { long = false } = {}) {
+    if (!c || !c.date) return '';
+    const [y, m, d] = c.date.split('-');
+    const day = long
+        ? `${y}年${parseInt(m, 10)}月${parseInt(d, 10)}日(${weekdayJa(c.date)})`
+        : `${parseInt(m, 10)}/${parseInt(d, 10)}(${weekdayJa(c.date)})`;
+    return c.startTime ? `${day} ${c.startTime}〜` : day;
+}
+
+// "3,000円" → 3000（金額が無ければ 0）
+export function parseFeeAmount(fee) {
+    const n = parseInt(String(fee || '').replace(/[^0-9]/g, ''), 10);
+    return Number.isFinite(n) ? n : 0;
+}

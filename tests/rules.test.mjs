@@ -190,3 +190,76 @@ test('パスワードの上書き・後からの作成はできない', async ()
     const alice = env.authenticatedContext('alice').firestore();
     await assertFails(setDoc(doc(alice, 'events', 'ev1', 'private', 'admin'), { pin: '0000' }));
 });
+
+// ===== 集金チェック =====
+
+test('集金：一般の人は集金済みにできず、管理者はできる', async () => {
+    const alice = env.authenticatedContext('alice').firestore();
+    await createEvent(alice, 'alice');
+    const bob = env.authenticatedContext('bob').firestore();
+    await assertFails(setDoc(doc(bob, 'events', 'ev1', 'rsvps', 'r0'), { lastName: '佐藤', status: '〇', paid: true }));
+    await assertSucceeds(setDoc(doc(bob, 'events', 'ev1', 'rsvps', 'r1'), { lastName: '山田', status: '〇' }));
+    await assertFails(updateDoc(doc(bob, 'events', 'ev1', 'rsvps', 'r1'), { paid: true }));
+    await assertSucceeds(updateDoc(doc(alice, 'events', 'ev1', 'rsvps', 'r1'), { paid: true }));
+    // 集金済みの人も、自分のコメントなどは変更できる（paid はそのまま）
+    await assertSucceeds(updateDoc(doc(bob, 'events', 'ev1', 'rsvps', 'r1'), { comment: '払いました' }));
+    await assertFails(updateDoc(doc(bob, 'events', 'ev1', 'rsvps', 'r1'), { paid: false }));
+    await assertFails(updateDoc(doc(alice, 'events', 'ev1', 'rsvps', 'r1'), { paid: 'yes' }));
+});
+
+// ===== 日程調整 =====
+
+const scheduleExtra = {
+    type: 'schedule', date: '', startTime: '', endTime: '',
+    candidates: [{ id: 'c1', date: '2026-12-10', startTime: '19:00' }, { id: 'c2', date: '2026-12-11', startTime: '' }],
+};
+
+test('日程調整：作成でき、誰でも回答・修正できる', async () => {
+    const alice = env.authenticatedContext('alice').firestore();
+    await assertSucceeds(createEvent(alice, 'alice', 'sc', '1234', scheduleExtra));
+    const bob = env.authenticatedContext('bob').firestore();
+    const ref = doc(bob, 'events', 'sc', 'answers', 'a1');
+    await assertSucceeds(setDoc(ref, { name: 'ボブ', answers: { c1: 'o', c2: 'x' }, comment: '', createdAt: serverTimestamp(), updatedAt: serverTimestamp() }));
+    await assertSucceeds(updateDoc(ref, { answers: { c1: 't' }, updatedAt: serverTimestamp() }));
+    // 名前なし・余計な項目は不可
+    await assertFails(setDoc(doc(bob, 'events', 'sc', 'answers', 'a2'), { name: '', answers: {} }));
+    await assertFails(setDoc(doc(bob, 'events', 'sc', 'answers', 'a3'), { name: 'x', answers: {}, paid: true }));
+    // 回答の削除は管理者のみ
+    await assertFails(deleteDoc(ref));
+    await assertSucceeds(deleteDoc(doc(alice, 'events', 'sc', 'answers', 'a1')));
+});
+
+test('日程調整：出欠確認のイベントには回答を追加できない', async () => {
+    await createEvent(env.authenticatedContext('alice').firestore(), 'alice');
+    const bob = env.authenticatedContext('bob').firestore();
+    await assertFails(setDoc(doc(bob, 'events', 'ev1', 'answers', 'a1'), { name: 'ボブ', answers: {} }));
+});
+
+test('日程調整：締切後は一般の人は回答できない', async () => {
+    const alice = env.authenticatedContext('alice').firestore();
+    await createEvent(alice, 'alice', 'sc', '1234', { ...scheduleExtra, deadline: '2020-01-01', deadlineAt: past() });
+    const bob = env.authenticatedContext('bob').firestore();
+    await assertFails(setDoc(doc(bob, 'events', 'sc', 'answers', 'a1'), { name: 'ボブ', answers: { c1: 'o' } }));
+    await assertSucceeds(setDoc(doc(alice, 'events', 'sc', 'answers', 'a1'), { name: 'ボブ', answers: { c1: 'o' } }));
+});
+
+test('日程調整：決定と出欠確認への切り替えは管理者のみ（回答→名簿を一括で）', async () => {
+    const alice = env.authenticatedContext('alice').firestore();
+    await createEvent(alice, 'alice', 'sc', '1234', scheduleExtra);
+    const bob = env.authenticatedContext('bob').firestore();
+    await setDoc(doc(bob, 'events', 'sc', 'answers', 'a1'), { name: 'ボブ', answers: { c1: 'o' }, comment: '' });
+
+    await assertFails(updateDoc(doc(bob, 'events', 'sc'), { decidedId: 'c1', date: '2026-12-10' }));
+    await assertSucceeds(updateDoc(doc(alice, 'events', 'sc'), { decidedId: 'c1', date: '2026-12-10', startTime: '19:00' }));
+    await assertFails(updateDoc(doc(alice, 'events', 'sc'), { type: 'party' }));
+
+    const convert = (db) => {
+        const batch = writeBatch(db);
+        batch.set(doc(db, 'events', 'sc', 'rsvps', 'r1'), { lastName: 'ボブ', firstName: '', gender: '', category: '', status: '〇', comment: '', order: 0 });
+        batch.delete(doc(db, 'events', 'sc', 'answers', 'a1'));
+        batch.update(doc(db, 'events', 'sc'), { type: 'rsvp', candidates: deleteField(), decidedId: deleteField(), deadline: '', deadlineAt: null });
+        return batch.commit();
+    };
+    await assertFails(convert(bob));
+    await assertSucceeds(convert(alice));
+});

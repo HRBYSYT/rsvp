@@ -1,28 +1,83 @@
-// イベント作成画面
+// イベント作成画面（出欠確認 / 日程調整 を選んで作成）
 import { doc, collection, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 import { db } from './firebase.js';
 import { showModal } from './ui.js';
 import { eventFormHTML, setupEventForm, readEventForm } from './eventForm.js';
+import { scheduleFormHTML, setupScheduleForm, readScheduleForm } from './scheduleForm.js';
+
+const MODES = {
+    rsvp: {
+        label: '出欠確認',
+        sub: '日にちが決まっている',
+        note: '日にちが決まっている集まりの、出欠・会費の集金をまとめて管理できます。',
+        button: '出欠確認ページを作成する',
+        html: () => eventFormHTML({}, { includePin: true }),
+        setup: (form) => setupEventForm(form),
+        read: (form) => readEventForm(form, { includePin: true }),
+    },
+    schedule: {
+        label: '日程調整',
+        sub: '候補日から決めたい',
+        note: '候補日にみんなが〇△×で回答。日程が決まったら、そのまま出欠確認ページに切り替えられます。',
+        button: '日程調整ページを作成する',
+        html: () => scheduleFormHTML({}, { includePin: true }),
+        setup: (form) => setupScheduleForm(form),
+        read: (form) => readScheduleForm(form, { includePin: true }),
+    },
+};
 
 export function renderCreateEventPage(appDiv, user) {
     document.title = "新規イベント作成";
 
+    const initialMode = new URLSearchParams(window.location.search).get('new') === 'schedule' ? 'schedule' : 'rsvp';
+
     appDiv.innerHTML = `
-        <h1 class="text-xl md:text-2xl font-bold mb-6 text-center text-[#7B2C3A] tracking-wider">新規イベント作成</h1>
-        <form id="createForm" autocomplete="off" onsubmit="return false;" class="px-1">
-            ${eventFormHTML({}, { includePin: true })}
-            <div class="pt-6 pb-6">
-                <button id="createBtn" type="button" class="w-full bg-[#7B2C3A] text-white font-bold py-3 rounded-sm hover:bg-[#5A1F29] transition shadow-md tracking-wider disabled:opacity-60">イベントページを作成する</button>
-            </div>
-        </form>
+        <h1 class="text-xl md:text-2xl font-bold mb-5 text-center text-[#7B2C3A] tracking-wider">新規イベント作成</h1>
+        <div class="grid grid-cols-2 gap-2 mb-3 px-1" role="tablist">
+            ${Object.entries(MODES).map(([key, m]) => `
+                <button type="button" role="tab" data-mode="${key}" class="mode-tab py-2.5 px-2 rounded-sm border-2 transition text-center">
+                    <span class="block font-bold text-sm md:text-base tracking-wider">${m.label}</span>
+                    <span class="block text-[10px] md:text-xs mt-0.5 opacity-80">${m.sub}</span>
+                </button>`).join('')}
+        </div>
+        <p id="modeNote" class="text-xs text-stone-500 mb-5 px-1 leading-relaxed"></p>
+        <form id="createForm" autocomplete="off" onsubmit="return false;" class="px-1"></form>
+        <div class="pt-6 pb-6 px-1">
+            <button id="createBtn" type="button" class="w-full bg-[#7B2C3A] text-white font-bold py-3 rounded-sm hover:bg-[#5A1F29] transition shadow-md tracking-wider disabled:opacity-60"></button>
+        </div>
     `;
 
     const form = document.getElementById('createForm');
-    setupEventForm(form);
-
     const createBtn = document.getElementById('createBtn');
+    let mode = null;
+
+    function switchMode(next) {
+        if (next === mode) return;
+        mode = next;
+        const m = MODES[mode];
+        appDiv.querySelectorAll('.mode-tab').forEach((tab) => {
+            const active = tab.getAttribute('data-mode') === mode;
+            tab.setAttribute('aria-selected', String(active));
+            tab.classList.toggle('bg-[#7B2C3A]', active);
+            tab.classList.toggle('text-white', active);
+            tab.classList.toggle('border-[#7B2C3A]', active);
+            tab.classList.toggle('bg-white', !active);
+            tab.classList.toggle('text-stone-600', !active);
+            tab.classList.toggle('border-stone-200', !active);
+        });
+        document.getElementById('modeNote').textContent = m.note;
+        form.innerHTML = m.html();
+        m.setup(form);
+        createBtn.textContent = m.button;
+    }
+
+    appDiv.querySelectorAll('.mode-tab').forEach((tab) => {
+        tab.addEventListener('click', () => switchMode(tab.getAttribute('data-mode')));
+    });
+    switchMode(initialMode);
+
     createBtn.addEventListener('click', async () => {
-        const result = readEventForm(form, { includePin: true });
+        const result = MODES[mode].read(form);
         if (result.error) return showModal('alert', '入力エラー', result.error);
 
         createBtn.textContent = "作成中...";
@@ -46,7 +101,7 @@ export function renderCreateEventPage(appDiv, user) {
         } catch (e) {
             console.error(e);
             await showModal('alert', 'エラー', '通信エラーが発生しました。時間をおいてもう一度お試しください。');
-            createBtn.textContent = "イベントページを作成する";
+            createBtn.textContent = MODES[mode].button;
             createBtn.disabled = false;
         }
     });

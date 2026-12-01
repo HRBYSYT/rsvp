@@ -1,0 +1,510 @@
+// 日程調整ページ（候補日に〇△×で回答 → 幹事が決定 → 出欠確認ページへ切り替え）
+import {
+    doc, collection, addDoc, updateDoc, deleteDoc, onSnapshot, writeBatch, deleteField, serverTimestamp,
+} from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+import { db } from './firebase.js';
+import {
+    escapeHTML, randomName, formatDateDisplay, formatDateJa, formatCandidate, isDeadlinePassed, computeExpireAt, RETENTION_DAYS,
+} from './utils.js';
+import { showModal, showManualCopy, svgEdit, svgMaru, svgSankaku, svgBatsu } from './ui.js';
+import { lineShareUrl } from './share.js';
+import { calendarSectionHTML, setupCalendarButtons, setupCopyButton, btnSm } from './pageParts.js';
+import { scheduleFormHTML, setupScheduleForm, readScheduleForm } from './scheduleForm.js';
+import { setupDeleteButton } from './admin.js';
+
+// 回答の値: o=〇 t=△ x=×
+const SYMBOLS = { o: svgMaru, t: svgSankaku, x: svgBatsu };
+const TO_RSVP_STATUS = { o: '〇', t: '△', x: '×' };
+
+const ansBtnBase = "ans-btn w-10 h-9 md:w-11 flex items-center justify-center rounded-sm border-2 transition";
+const ansBtnOff = "border-stone-200 bg-white hover:border-stone-400";
+const ansBtnOn = "border-[#7B2C3A] bg-[#F4F1EA]";
+
+function writeErrorMessage(e) {
+    if (e && e.code === 'permission-denied') {
+        return '回答の締切を過ぎているため、保存できませんでした。<br>変更が必要な場合は幹事に連絡してください。';
+    }
+    return '通信エラーが発生しました。電波の良いところでもう一度お試しください。';
+}
+
+export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, eventUrl, ensureAdmin }) {
+    const eventRef = doc(db, "events", id);
+    const answersRef = collection(db, "events", id, "answers");
+    const candidates = eventData.candidates || [];
+    const decided = candidates.find((c) => c.id === eventData.decidedId) || null;
+    const isClosed = () => isDeadlinePassed(eventData);
+
+    let answers = [];
+    let editingId = null; // 編集中の回答（新規なら null）
+    let decideMode = false;
+
+    document.title = eventData.name || '日程調整';
+
+    const deadlineHTML = eventData.deadline
+        ? `${escapeHTML(formatDateDisplay(eventData.deadline))} 23:59まで${isClosed() ? ' <span class="ml-1 text-xs font-bold text-white bg-stone-500 px-1.5 py-0.5 rounded-sm">締切済み</span>' : ''}`
+        : '無期限';
+
+    const infoRow = (label, content) => `
+        <div class="flex flex-col md:flex-row md:items-center">
+            <span class="font-bold w-20 text-stone-500 shrink-0">${label}</span>
+            <span class="min-w-0">${content}</span>
+        </div>`;
+
+    const decidedHTML = decided ? `
+        <div class="mb-6 p-3 md:p-4 bg-white border-2 border-[#7B2C3A] rounded-sm shadow-sm">
+            <div class="text-xs font-bold text-[#7B2C3A] tracking-wider">日程が決まりました</div>
+            <div class="text-lg md:text-xl font-bold text-stone-800 mt-0.5">${escapeHTML(formatCandidate(decided, { long: true }))}</div>
+            <div class="mt-3 text-xs">${calendarSectionHTML(eventData, id, eventUrl)}</div>
+            <div class="mt-4 pt-3 border-t border-stone-200">
+                <p class="text-xs text-stone-600 mb-2 leading-relaxed">
+                    出欠確認ページに切り替えると、回答した人がそのまま名簿に入ります。<br>
+                    <span class="text-stone-500">（この日に〇 → 参加、△ → 未定、× → 欠席。参加費・お店・集金チェックも使えるようになります）</span>
+                </p>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button id="toRsvpBtn" type="button" class="bg-[#7B2C3A] text-white text-xs md:text-sm font-bold px-4 py-2 rounded-sm shadow-sm hover:bg-[#5A1F29] transition disabled:opacity-60">出欠確認に切り替える（幹事用）</button>
+                    <button id="undoDecideBtn" type="button" class="text-xs text-stone-500 hover:text-[#7B2C3A] underline underline-offset-2 transition px-1">決定を取り消す</button>
+                </div>
+            </div>
+        </div>` : '';
+
+    appDiv.innerHTML = `
+        <div id="eventDisplayArea" class="mb-5 relative">
+            <div class="flex justify-end mb-1">
+                <div class="flex items-center gap-1.5 flex-wrap justify-end">
+                    <a href="${escapeHTML(lineShareUrl(eventData.name || '', eventUrl, '日程の回答はこちらから'))}" target="_blank" rel="noopener noreferrer" class="${btnSm} bg-[#06C755] text-white border-[#06C755] hover:bg-[#05a948]">LINEで送る</a>
+                    <button id="copyBtn" type="button" class="${btnSm} bg-stone-200 text-stone-700 border-stone-300 hover:bg-stone-300">URLをコピー</button>
+                    <button id="editEventBtn" type="button" class="text-[10px] md:text-xs text-stone-500 hover:text-[#7B2C3A] flex items-center transition bg-transparent px-1 py-1 whitespace-nowrap">${svgEdit} 編集</button>
+                </div>
+            </div>
+
+            <div class="mb-1"><span class="inline-block text-[10px] md:text-xs font-bold text-[#7B2C3A] border border-[#7B2C3A] px-1.5 py-0.5 rounded-sm tracking-wider">日程調整</span></div>
+            <h1 class="text-xl md:text-2xl font-bold text-stone-800 mb-4 pb-2 border-b-2 border-[#7B2C3A] break-words w-full">${escapeHTML(eventData.name)}</h1>
+
+            <div class="space-y-2 mb-4 text-sm text-stone-700 leading-relaxed px-1">
+                ${eventData.location ? infoRow('場所', escapeHTML(eventData.location)) : ''}
+                ${infoRow('回答締切', deadlineHTML)}
+            </div>
+
+            ${eventData.description
+                ? `<div class="bg-[#F4F1EA] p-4 text-sm text-stone-700 leading-loose whitespace-pre-wrap break-words rounded-sm border border-stone-200 mb-4">${escapeHTML(eventData.description)}</div>` : ''}
+
+            ${decidedHTML}
+        </div>
+
+        <form id="eventEditArea" autocomplete="off" onsubmit="return false;" class="mb-8 hidden bg-[#F4F1EA] p-3 md:p-5 border border-stone-200 rounded-sm w-full overflow-hidden"></form>
+
+        <div id="answerArea" class="mb-5 text-center">
+            <button id="toggleAnswerBtn" type="button" class="bg-[#7B2C3A] text-white text-sm font-bold px-8 py-3 rounded-sm shadow-md hover:bg-[#5A1F29] transition tracking-widest">＋ 日程を回答する</button>
+            <p id="closedNotice" class="hidden text-sm font-bold text-stone-500 bg-stone-100 border border-stone-200 rounded-sm py-3">回答は締め切られました</p>
+        </div>
+        <form id="answerForm" autocomplete="off" onsubmit="return false;" class="mb-8 bg-[#F4F1EA] p-3 md:p-4 border border-stone-200 rounded-sm hidden"></form>
+
+        <div class="mb-2 border-b-2 border-stone-300 pb-2 flex items-end justify-between gap-3">
+            <h2 class="text-base md:text-lg font-bold text-stone-800 tracking-wider pl-1">回答状況</h2>
+            <span id="answerCount" class="text-xs md:text-sm font-bold text-stone-500"></span>
+        </div>
+        <p class="text-[10px] text-stone-400 mb-1 pl-1 leading-snug">※名前を押すと、その人の回答を修正できます。<span class="text-amber-600">★</span>は〇が一番多い日程です。</p>
+        <div id="tableContainer" class="bg-white border border-stone-200 rounded-sm shadow-sm overflow-x-auto">
+            <div class="text-center text-stone-400 text-xs py-6">読み込み中...</div>
+        </div>
+        <div id="commentList" class="mt-3 space-y-1"></div>
+
+        <div class="mt-4 text-center">
+            <button id="decideBtn" type="button" class="text-xs font-bold text-[#7B2C3A] border border-[#7B2C3A] bg-white px-4 py-2 rounded-sm hover:bg-[#7B2C3A] hover:text-white transition">${decided ? '決定した日程を変更する（幹事用）' : '日程を決定する（幹事用）'}</button>
+        </div>
+
+        <div class="mt-10 pt-6 border-t border-stone-200 flex flex-col items-center gap-4">
+            <p class="text-[10px] md:text-xs text-stone-500 text-center leading-relaxed">
+                この日程調整は <span class="font-bold">${escapeHTML(formatDateJa(expireAt))}</span> 以降に、回答も含めて自動で削除されます。<br>
+                <span class="text-stone-400">（最後の候補日から${RETENTION_DAYS}日後）</span>
+            </p>
+            <a href="${window.location.pathname}" target="_blank" rel="noopener noreferrer" class="text-xs text-stone-500 hover:text-[#7B2C3A] font-bold transition">別のイベントを新しく作る</a>
+            <button id="deleteEventBtn" type="button" class="text-[10px] text-stone-400 hover:text-red-500 transition">この日程調整を完全に削除する</button>
+        </div>
+    `;
+
+    setupCopyButton(document.getElementById('copyBtn'), eventUrl, showManualCopy);
+    setupCalendarButtons(appDiv, eventUrl);
+    setupDeleteButton(document.getElementById('deleteEventBtn'), { id, user, ensureAdmin });
+
+    const answerForm = document.getElementById('answerForm');
+    const toggleAnswerBtn = document.getElementById('toggleAnswerBtn');
+    const tableContainer = document.getElementById('tableContainer');
+
+    // ------------------------------------------
+    // 回答フォーム
+    // ------------------------------------------
+    function closeAnswerForm() {
+        answerForm.classList.add('hidden');
+        answerForm.innerHTML = '';
+        editingId = null;
+        toggleAnswerBtn.textContent = "＋ 日程を回答する";
+    }
+
+    function openAnswerForm(answer = null) {
+        editingId = answer ? answer.id : null;
+        const values = (answer && answer.answers) || {};
+        answerForm.innerHTML = `
+            <div class="space-y-3 text-sm max-w-xl mx-auto">
+                ${answer ? `<p class="text-xs font-bold text-[#7B2C3A]">「${escapeHTML(answer.name)}」さんの回答を修正</p>` : ''}
+                <input type="text" id="ansName" name="${randomName()}" autocomplete="new-password" maxlength="100" class="w-full border border-stone-300 p-2 text-base focus:outline-none focus:border-[#7B2C3A] bg-white rounded-sm" placeholder="お名前" value="${escapeHTML(answer ? answer.name : '')}">
+                <div class="bg-white border border-stone-200 rounded-sm divide-y divide-stone-100">
+                    ${candidates.map((c) => `
+                        <div class="flex items-center justify-between gap-2 px-2 py-1.5" data-cand="${escapeHTML(c.id)}" data-value="${escapeHTML(values[c.id] || '')}">
+                            <span class="font-bold text-stone-700 text-sm">${escapeHTML(formatCandidate(c))}</span>
+                            <div class="flex gap-1 shrink-0">
+                                ${['o', 't', 'x'].map((v) => `<button type="button" data-v="${v}" class="${ansBtnBase} ${values[c.id] === v ? ansBtnOn : ansBtnOff}" aria-label="${TO_RSVP_STATUS[v]}">${SYMBOLS[v]}</button>`).join('')}
+                            </div>
+                        </div>`).join('')}
+                </div>
+                <input type="text" id="ansComment" name="${randomName()}" autocomplete="new-password" maxlength="1000" class="w-full border border-stone-300 p-2 text-base focus:outline-none focus:border-[#7B2C3A] bg-white rounded-sm" placeholder="コメント（任意）" value="${escapeHTML(answer ? answer.comment || '' : '')}">
+                <div class="flex gap-2">
+                    <button id="ansSubmitBtn" type="button" class="flex-1 bg-[#7B2C3A] text-white font-bold py-2.5 rounded-sm hover:bg-[#5A1F29] transition shadow-sm disabled:opacity-60">${answer ? '修正を保存する' : '回答する'}</button>
+                    <button id="ansCancelBtn" type="button" class="bg-stone-300 px-4 py-2.5 rounded-sm font-bold text-stone-700 hover:bg-stone-400 transition">キャンセル</button>
+                </div>
+                ${answer ? `<div class="text-right"><button id="ansDeleteBtn" type="button" class="text-[10px] text-stone-400 hover:text-red-500 transition">この回答を削除する（幹事用）</button></div>` : ''}
+            </div>`;
+        answerForm.classList.remove('hidden');
+        toggleAnswerBtn.textContent = "－ 閉じる";
+
+        answerForm.querySelectorAll('[data-cand]').forEach((row) => {
+            row.querySelectorAll('.ans-btn').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    // 同じボタンをもう一度押すと未回答に戻す
+                    const v = btn.getAttribute('data-v');
+                    const next = row.getAttribute('data-value') === v ? '' : v;
+                    row.setAttribute('data-value', next);
+                    row.querySelectorAll('.ans-btn').forEach((b) => {
+                        const on = b.getAttribute('data-v') === next;
+                        b.className = `${ansBtnBase} ${on ? ansBtnOn : ansBtnOff}`;
+                    });
+                });
+            });
+        });
+        document.getElementById('ansCancelBtn').addEventListener('click', closeAnswerForm);
+        document.getElementById('ansSubmitBtn').addEventListener('click', submitAnswer);
+        const delBtn = document.getElementById('ansDeleteBtn');
+        if (delBtn) delBtn.addEventListener('click', () => deleteAnswer(answer));
+        if (!answer) document.getElementById('ansName').focus();
+    }
+
+    toggleAnswerBtn.addEventListener('click', () => {
+        if (answerForm.classList.contains('hidden') || editingId) openAnswerForm();
+        else closeAnswerForm();
+    });
+
+    async function submitAnswer() {
+        const name = document.getElementById('ansName').value.trim();
+        if (!name) return showModal('alert', '入力エラー', 'お名前を入力してください。');
+        const values = {};
+        answerForm.querySelectorAll('[data-cand]').forEach((row) => {
+            const v = row.getAttribute('data-value');
+            if (v) values[row.getAttribute('data-cand')] = v;
+        });
+        if (Object.keys(values).length === 0) {
+            return showModal('alert', '入力エラー', '候補日に〇△×を付けてください。');
+        }
+        const comment = document.getElementById('ansComment').value.trim();
+
+        const btn = document.getElementById('ansSubmitBtn');
+        btn.disabled = true;
+        btn.textContent = '保存中...';
+        try {
+            if (editingId) {
+                await updateDoc(doc(answersRef, editingId), { name, answers: values, comment, updatedAt: serverTimestamp() });
+            } else {
+                await addDoc(answersRef, { name, answers: values, comment, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+            }
+            closeAnswerForm();
+            tableContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } catch (e) {
+            console.error(e);
+            await showModal('alert', 'エラー', writeErrorMessage(e));
+            btn.disabled = false;
+            btn.textContent = editingId ? '修正を保存する' : '回答する';
+        }
+    }
+
+    async function deleteAnswer(answer) {
+        if (!(await ensureAdmin('回答の削除'))) return;
+        const ok = await showModal('confirm', '回答の削除', `「${escapeHTML(answer.name)}」さんの回答を削除しますか？`);
+        if (!ok) return;
+        try {
+            await deleteDoc(doc(answersRef, answer.id));
+            closeAnswerForm();
+        } catch (e) {
+            console.error(e);
+            await showModal('alert', 'エラー', '削除に失敗しました。');
+        }
+    }
+
+    // ------------------------------------------
+    // 回答一覧（表）
+    // ------------------------------------------
+    function render() {
+        const open = !isClosed();
+        toggleAnswerBtn.classList.toggle('hidden', !open);
+        document.getElementById('closedNotice').classList.toggle('hidden', open);
+        if (!open && !answerForm.classList.contains('hidden')) closeAnswerForm();
+
+        document.getElementById('answerCount').textContent = `回答 ${answers.length}人`;
+
+        const stats = candidates.map((c) => {
+            const s = { o: 0, t: 0, x: 0 };
+            answers.forEach((a) => { const v = (a.answers || {})[c.id]; if (s[v] !== undefined) s[v]++; });
+            return s;
+        });
+        const bestO = Math.max(0, ...stats.map((s) => s.o));
+
+        const th = "px-1.5 py-1.5 font-bold text-stone-500 border-b border-stone-300 bg-[#F4F1EA] whitespace-nowrap";
+        const td = "px-1.5 py-1.5 border-t border-stone-200 text-center";
+        const stickyCol = "sticky left-0 z-10 border-r border-stone-200 text-left";
+
+        const header = `
+            <tr>
+                <th class="${th} ${stickyCol} min-w-[7.5rem]">日程</th>
+                <th class="${th} text-emerald-600 w-9">〇</th>
+                <th class="${th} text-amber-500 w-9">△</th>
+                <th class="${th} text-rose-600 w-9 border-r border-stone-200">×</th>
+                ${answers.map((a) => `
+                    <th class="${th} max-w-[5.5rem]">
+                        <button type="button" data-edit="${escapeHTML(a.id)}" class="block max-w-[5.5rem] truncate mx-auto ${open ? 'text-stone-700 underline decoration-dotted underline-offset-2 hover:text-[#7B2C3A]' : 'text-stone-700 cursor-default'}" title="${escapeHTML(a.name)}">${escapeHTML(a.name)}</button>
+                    </th>`).join('')}
+            </tr>`;
+
+        const rows = candidates.map((c, i) => {
+            const s = stats[i];
+            const isBest = bestO > 0 && s.o === bestO;
+            const isDecided = decided && c.id === decided.id;
+            const rowBg = isDecided ? 'bg-[#F4F1EA]' : (isBest ? 'bg-amber-50' : 'bg-white');
+            return `
+                <tr class="${rowBg}">
+                    <td class="${td} ${stickyCol} ${rowBg} font-bold text-stone-700 whitespace-nowrap">
+                        <div class="flex items-center gap-1">
+                            ${isBest ? '<span class="text-amber-600" aria-label="〇が一番多い">★</span>' : ''}
+                            <span>${escapeHTML(formatCandidate(c))}</span>
+                            ${isDecided ? '<span class="text-[10px] text-white bg-[#7B2C3A] px-1 rounded-sm">決定</span>' : ''}
+                        </div>
+                        ${decideMode ? `<button type="button" data-decide="${escapeHTML(c.id)}" class="mt-1 text-[10px] md:text-xs font-bold text-white bg-[#7B2C3A] hover:bg-[#5A1F29] px-2 py-0.5 rounded-sm transition">この日に決定</button>` : ''}
+                    </td>
+                    <td class="${td} font-bold text-emerald-600">${s.o}</td>
+                    <td class="${td} font-bold text-amber-500">${s.t}</td>
+                    <td class="${td} font-bold text-rose-600 border-r border-stone-200">${s.x}</td>
+                    ${answers.map((a) => {
+                        const v = (a.answers || {})[c.id];
+                        return `<td class="${td}">${SYMBOLS[v] || '<span class="text-stone-300">-</span>'}</td>`;
+                    }).join('')}
+                </tr>`;
+        }).join('');
+
+        tableContainer.innerHTML = `
+            <table class="text-xs md:text-sm border-collapse min-w-full">
+                <thead>${header}</thead>
+                <tbody>${rows}</tbody>
+            </table>
+            ${answers.length === 0 ? '<div class="text-center text-stone-400 text-xs py-4 border-t border-stone-200">まだ回答がありません</div>' : ''}`;
+
+        tableContainer.querySelectorAll('[data-edit]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                if (isClosed()) return;
+                const a = answers.find((x) => x.id === btn.getAttribute('data-edit'));
+                if (!a) return;
+                openAnswerForm(a);
+                answerForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            });
+        });
+        tableContainer.querySelectorAll('[data-decide]').forEach((btn) => {
+            btn.addEventListener('click', () => decide(btn.getAttribute('data-decide')));
+        });
+
+        const withComments = answers.filter((a) => a.comment);
+        document.getElementById('commentList').innerHTML = withComments.length ? `
+            <div class="text-xs font-bold text-stone-500 pl-1">コメント</div>
+            ${withComments.map((a) => `
+                <div class="text-xs md:text-sm text-stone-700 bg-white border border-stone-200 rounded-sm px-2 py-1.5 break-words">
+                    <span class="font-bold">${escapeHTML(a.name)}</span><span class="text-stone-300 mx-1.5">|</span>${escapeHTML(a.comment)}
+                </div>`).join('')}` : '';
+    }
+
+    onSnapshot(answersRef, (snapshot) => {
+        answers = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+        const t = (a) => (a.createdAt && typeof a.createdAt.toMillis === 'function' ? a.createdAt.toMillis() : Date.now());
+        answers.sort((a, b) => t(a) - t(b));
+        render();
+    }, (err) => {
+        console.error(err);
+        tableContainer.innerHTML = `<div class="text-center text-rose-500 text-xs py-6">回答の読み込みに失敗しました。ページを再読み込みしてください。</div>`;
+    });
+
+    // 締切時刻をまたいだら表示を切り替える
+    if (eventData.deadlineAt && !isClosed()) {
+        const msLeft = eventData.deadlineAt.toDate().getTime() - Date.now();
+        if (msLeft < 2 ** 31 - 1) setTimeout(render, msLeft + 1000);
+    }
+
+    // ------------------------------------------
+    // 日程の決定・取り消し
+    // ------------------------------------------
+    const decideBtn = document.getElementById('decideBtn');
+    decideBtn.addEventListener('click', async () => {
+        if (!decideMode && !(await ensureAdmin('日程の決定'))) return;
+        decideMode = !decideMode;
+        decideBtn.textContent = decideMode ? 'やめる' : (decided ? '決定した日程を変更する（幹事用）' : '日程を決定する（幹事用）');
+        render();
+        if (decideMode) tableContainer.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+
+    async function decide(candId) {
+        const c = candidates.find((x) => x.id === candId);
+        if (!c) return;
+        const ok = await showModal('confirm', '日程の決定', `<b>${escapeHTML(formatCandidate(c, { long: true }))}</b> に決定しますか？<br><span class="text-xs text-stone-500">（あとから取り消し・変更できます）</span>`);
+        if (!ok) return;
+        try {
+            await updateDoc(eventRef, {
+                decidedId: c.id, date: c.date, startTime: c.startTime || '', endTime: '',
+                updatedAt: serverTimestamp(),
+            });
+            window.location.reload();
+        } catch (e) {
+            console.error(e);
+            await showModal('alert', 'エラー', '保存に失敗しました。もう一度お試しください。');
+        }
+    }
+
+    const undoBtn = document.getElementById('undoDecideBtn');
+    if (undoBtn) {
+        undoBtn.addEventListener('click', async () => {
+            if (!(await ensureAdmin('決定の取り消し'))) return;
+            const ok = await showModal('confirm', '決定の取り消し', '日程の決定を取り消して、調整中に戻しますか？');
+            if (!ok) return;
+            try {
+                await updateDoc(eventRef, { decidedId: '', date: '', startTime: '', endTime: '', updatedAt: serverTimestamp() });
+                window.location.reload();
+            } catch (e) {
+                console.error(e);
+                await showModal('alert', 'エラー', '保存に失敗しました。もう一度お試しください。');
+            }
+        });
+    }
+
+    // ------------------------------------------
+    // 出欠確認ページへの切り替え
+    // 回答をそのまま名簿にして（決定日の〇△×を出欠に）、日程調整の回答は削除する
+    // ------------------------------------------
+    const toRsvpBtn = document.getElementById('toRsvpBtn');
+    if (toRsvpBtn) {
+        toRsvpBtn.addEventListener('click', async () => {
+            if (!(await ensureAdmin('出欠確認に切り替える'))) return;
+            const ok = await showModal('confirm', '出欠確認に切り替える',
+                `回答した${answers.length}人を名簿に入れて、出欠確認ページに切り替えます。<br>
+                 <span class="text-xs text-stone-500">（日程調整の表は見られなくなります。この操作は元に戻せません）</span>`);
+            if (!ok) return;
+
+            toRsvpBtn.disabled = true;
+            toRsvpBtn.textContent = '切り替え中...';
+            try {
+                await convertToRsvp();
+                await showModal('alert', '切り替えました', '出欠確認ページに切り替えました。<br>場所・参加費・お店などは「編集」から追加できます。');
+                window.location.reload();
+            } catch (e) {
+                console.error(e);
+                await showModal('alert', 'エラー', '切り替えに失敗しました。もう一度お試しください。');
+                toRsvpBtn.disabled = false;
+                toRsvpBtn.textContent = '出欠確認に切り替える（幹事用）';
+            }
+        });
+    }
+
+    async function convertToRsvp() {
+        const rsvpsRef = collection(db, "events", id, "rsvps");
+        const ops = [];
+        answers.forEach((a, i) => {
+            const v = (a.answers || {})[decided.id];
+            ops.push((b) => b.set(doc(rsvpsRef), {
+                lastName: a.name || '',
+                firstName: '',
+                gender: '',
+                category: '',
+                status: TO_RSVP_STATUS[v] || '-',
+                comment: a.comment || '',
+                order: i,
+                createdAt: serverTimestamp(),
+            }));
+        });
+        answers.forEach((a) => ops.push((b) => b.delete(doc(answersRef, a.id))));
+        ops.push((b) => b.update(eventRef, {
+            type: 'rsvp',
+            date: decided.date,
+            startTime: decided.startTime || '',
+            endTime: '',
+            categories: [],
+            deadline: '',
+            deadlineAt: null,
+            expireAt: computeExpireAt(decided.date),
+            candidates: deleteField(),
+            decidedId: deleteField(),
+            updatedAt: serverTimestamp(),
+        }));
+        // 一括書き込みは500件までなので分割（通常は1回で終わる。切り替えは最後に行う）
+        for (let i = 0; i < ops.length; i += 400) {
+            const batch = writeBatch(db);
+            ops.slice(i, i + 400).forEach((op) => op(batch));
+            await batch.commit();
+        }
+    }
+
+    // ------------------------------------------
+    // 編集（イベント名・候補日・締切など）
+    // ------------------------------------------
+    const displayArea = document.getElementById('eventDisplayArea');
+    const editArea = document.getElementById('eventEditArea');
+
+    document.getElementById('editEventBtn').addEventListener('click', async () => {
+        if (!(await ensureAdmin('日程調整の編集'))) return;
+        editArea.innerHTML = `
+            <h2 class="text-base md:text-lg font-bold mb-4 text-[#7B2C3A] flex items-center">${svgEdit} 日程調整の編集</h2>
+            ${scheduleFormHTML(eventData)}
+            <p class="text-xs text-stone-500 mt-3">※候補日を削除すると、その日への回答は表示されなくなります。</p>
+            <div class="flex gap-2 pt-4 w-full min-w-0">
+                <button id="saveEditBtn" type="button" class="flex-1 bg-[#7B2C3A] text-white font-bold py-2.5 rounded-sm hover:bg-[#5A1F29] transition disabled:opacity-60">保存する</button>
+                <button id="cancelEditBtn" type="button" class="bg-stone-300 px-4 py-2.5 rounded-sm font-bold text-stone-700 hover:bg-stone-400 transition">キャンセル</button>
+            </div>`;
+        setupScheduleForm(editArea);
+        document.getElementById('cancelEditBtn').addEventListener('click', () => {
+            editArea.classList.add('hidden');
+            editArea.innerHTML = '';
+            displayArea.classList.remove('hidden');
+        });
+        document.getElementById('saveEditBtn').addEventListener('click', saveEdit);
+        displayArea.classList.add('hidden');
+        editArea.classList.remove('hidden');
+        editArea.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+
+    async function saveEdit() {
+        const result = readScheduleForm(editArea);
+        if (result.error) return showModal('alert', '入力エラー', result.error);
+        const data = result.data;
+
+        // 決定済みの候補が残っていれば日時を合わせ、消されていれば決定を取り消す
+        const stillDecided = decided && data.candidates.find((c) => c.id === decided.id);
+        if (stillDecided) {
+            Object.assign(data, { date: stillDecided.date, startTime: stillDecided.startTime || '' });
+        } else if (decided) {
+            Object.assign(data, { decidedId: '', date: '', startTime: '', endTime: '' });
+        }
+
+        const saveBtn = document.getElementById('saveEditBtn');
+        saveBtn.textContent = "保存中...";
+        saveBtn.disabled = true;
+        try {
+            await updateDoc(eventRef, { ...data, updatedAt: serverTimestamp() });
+            window.location.reload();
+        } catch (e) {
+            console.error(e);
+            await showModal('alert', 'エラー', '保存に失敗しました。もう一度お試しください。');
+            saveBtn.textContent = "保存する";
+            saveBtn.disabled = false;
+        }
+    }
+}

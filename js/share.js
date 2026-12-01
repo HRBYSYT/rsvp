@@ -15,8 +15,8 @@ export function withOpenExternalBrowser(url) {
     return u.href;
 }
 
-export function lineShareUrl(eventName, eventUrl) {
-    const text = `${eventName}\n出欠の入力はこちらから\n${withOpenExternalBrowser(eventUrl)}`;
+export function lineShareUrl(eventName, eventUrl, guide = '出欠の入力はこちらから') {
+    const text = `${eventName}\n${guide}\n${withOpenExternalBrowser(eventUrl)}`;
     return `https://line.me/R/share?text=${encodeURIComponent(text)}`;
 }
 

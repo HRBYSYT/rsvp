@@ -4,7 +4,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 import Sortable from 'https://cdn.jsdelivr.net/npm/sortablejs@1.15.1/modular/sortable.esm.js';
 import { db } from './firebase.js';
-import { escapeHTML, randomName, normalizeStatus, normalizeGender } from './utils.js';
+import { escapeHTML, randomName, normalizeStatus, normalizeGender, parseFeeAmount } from './utils.js';
 import { showModal, svgSearch, svgDrag, svgMaru, svgSankaku, svgBatsu, svgDash } from './ui.js';
 
 const UNCATEGORIZED = ''; // カテゴリー未設定（または削除済みカテゴリー）の人
@@ -28,8 +28,12 @@ function writeErrorMessage(e) {
 
 // root: 名簿を描画する要素
 // getAdminMode(): 管理者モード中か / isClosed(): 回答締切を過ぎているか
-export function setupRoster({ root, eventId, categories, getAdminMode, isClosed }) {
+// fee: 参加費（"3,000円"）。設定されていると集金チェックが使える
+// requestAdmin(): 管理用パスワードの確認（集金チェックを始めるとき）
+export function setupRoster({ root, eventId, categories, getAdminMode, isClosed, fee = '', requestAdmin }) {
     const hasCategories = categories.length > 0;
+    const feeAmount = parseFeeAmount(fee);
+    let collectMode = false; // 集金チェック中（管理者のみ）
     const rsvpsRef = collection(db, "events", eventId, "rsvps");
 
     let rsvpDataList = [];
@@ -107,6 +111,16 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed 
                     <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-stone-400">${svgSearch}</div>
                 </div>
             </div>
+        </div>
+
+        <div id="collectArea" class="hidden mb-3 p-2.5 bg-white border border-stone-200 rounded-sm text-xs md:text-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div id="collectSummary" class="font-bold text-stone-600"></div>
+                <button id="collectBtn" type="button" class="px-3 py-1.5 text-xs font-bold rounded-sm border border-[#7B2C3A] text-[#7B2C3A] hover:bg-[#7B2C3A] hover:text-white transition whitespace-nowrap">集金チェック（幹事用）</button>
+            </div>
+            <label id="unpaidOnlyLabel" class="hidden mt-2 flex items-center gap-1.5 cursor-pointer text-stone-600 font-bold select-none w-fit">
+                <input type="checkbox" id="unpaidOnly" class="accent-[#7B2C3A]"> 参加（〇）で未集金の人だけ表示
+            </label>
         </div>
 
         <p id="editNotice" class="text-[10px] text-stone-400 mb-1 pl-1 leading-snug"></p>
@@ -191,6 +205,29 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed 
     });
 
     // ------------------------------------------
+    // 集金チェック（チェックできるのは管理者だけ。ルール側でも制限している）
+    // ------------------------------------------
+    root.querySelector('#collectBtn').addEventListener('click', async () => {
+        if (!collectMode && !(await requestAdmin())) return;
+        collectMode = !collectMode;
+        if (!collectMode) root.querySelector('#unpaidOnly').checked = false;
+        render();
+    });
+    root.querySelector('#unpaidOnly').addEventListener('change', render);
+
+    root.querySelector('#rsvpListForm').addEventListener('change', async (e) => {
+        if (!e.target.classList.contains('paid-checkbox')) return;
+        const rsvpId = e.target.getAttribute('data-id');
+        try {
+            await updateDoc(doc(rsvpsRef, rsvpId), { paid: e.target.checked });
+        } catch (err) {
+            console.error(err);
+            await showModal('alert', 'エラー', '集金の記録を保存できませんでした。<br>通信状況を確認して、もう一度お試しください。');
+            render();
+        }
+    });
+
+    // ------------------------------------------
     // 絞り込み
     // ------------------------------------------
     root.querySelectorAll('.gender-filter, .cat-filter').forEach((cb) => cb.addEventListener('change', render));
@@ -203,7 +240,8 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed 
     // ------------------------------------------
     function requestRender() {
         const active = document.activeElement;
-        const isEditing = active && listContainer.contains(active) && (active.tagName === 'INPUT' || active.tagName === 'SELECT');
+        const isEditing = active && listContainer.contains(active)
+            && ((active.tagName === 'INPUT' && active.type !== 'checkbox') || active.tagName === 'SELECT');
         if (isEditing || isDragging) {
             pendingRender = true;
             return;
@@ -241,7 +279,9 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed 
         root.querySelector('#closedNotice').classList.toggle('hidden', editable);
         if (!editable) closeRegForm();
 
-        root.querySelector('#editNotice').innerHTML = adminMode
+        root.querySelector('#editNotice').innerHTML = collectMode
+            ? "【集金チェック中】「集金」欄のチェックを付け外しすると、すぐに保存されます。"
+            : adminMode
             ? "【管理者モード】名前・性別・カテゴリーの編集や、左端のアイコンをドラッグして並び替えができます。（※絞り込み中は並び替えできません）"
             : editable
                 ? "※自分の行の「出欠」や「コメント」はクリックして編集できます。<br>枠からはみ出る部分は横にスクロールして読めます。"
@@ -259,7 +299,12 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed 
 
         const searchStr = root.querySelector('#searchName').value.trim().toLowerCase();
 
-        const isFiltered = activeGenders.length < 3 || searchStr !== '' || activeCats.length < visibleCatFilters.length;
+        // 集金：参加費が設定されているか、すでに集金済みの人がいるときに表示
+        const showCollect = feeAmount > 0 || rsvpDataList.some((d) => d.paid);
+        const canCheckPaid = collectMode || adminMode;
+        const unpaidOnly = collectMode && root.querySelector('#unpaidOnly').checked;
+
+        const isFiltered = activeGenders.length < 3 || searchStr !== '' || activeCats.length < visibleCatFilters.length || unpaidOnly;
         const canSort = adminMode && !isFiltered;
 
         // カテゴリ順 ＞ 任意の並び順(order) ＞ 性別順（男→女→他）
@@ -286,6 +331,7 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed 
         const catWidth = "w-[64px] md:w-[80px]";
         const nameWidth = hasCategories ? "w-[120px] md:w-[160px]" : "w-[150px] md:w-[220px]";
         const statusWidth = "w-[44px] md:w-[56px]";
+        const paidWidth = "w-[36px] md:w-[48px]";
         const commentWidth = "flex-1 min-w-0";
 
         const headerHtml = `
@@ -294,6 +340,7 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed 
                 ${hasCategories ? `<div class="${catWidth} border-r border-stone-200 py-1.5 flex justify-center items-center">カテゴリ</div>` : ''}
                 <div class="${nameWidth} border-r border-stone-200 py-1.5 flex justify-center items-center">お名前</div>
                 <div class="${statusWidth} border-r border-stone-200 py-1.5 flex justify-center items-center">出欠</div>
+                ${showCollect ? `<div class="${paidWidth} border-r border-stone-200 py-1.5 flex justify-center items-center">集金</div>` : ''}
                 <div class="${commentWidth} py-1.5 flex justify-center items-center">コメント</div>
             </div>
         `;
@@ -311,8 +358,10 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed 
             const fullNameForSearch = `${data.lastName || ''} ${data.firstName || ''}`.trim().toLowerCase();
             if (searchStr && !fullNameForSearch.includes(searchStr)) return;
 
-            visibleTotal++;
             const status = normalizeStatus(data.status);
+            if (unpaidOnly && (status !== '〇' || data.paid)) return;
+
+            visibleTotal++;
             counts[status]++;
 
             let isFirstOfCategory = false;
@@ -378,7 +427,7 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed 
                 nameHtml = `
                     <div class="${nameWidth} ${cellBorderTop} border-r border-stone-200 shrink-0 px-1 min-w-0 flex justify-between items-center gap-1">
                         <span class="font-bold text-stone-800 truncate text-[11px] md:text-sm">${fullName}</span>
-                        <span class="text-[9px] md:text-[10px] text-stone-400 shrink-0 ml-1">(${escapeHTML(gender)})</span>
+                        ${data.gender ? `<span class="text-[9px] md:text-[10px] text-stone-400 shrink-0 ml-1">(${escapeHTML(gender)})</span>` : ''}
                     </div>
                 `;
             }
@@ -396,6 +445,20 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed 
                 </div>
             `;
 
+            // --- 集金列 ---
+            let paidHtml = '';
+            if (showCollect) {
+                let inner = '';
+                if (canCheckPaid) {
+                    inner = `<input type="checkbox" name="${randomName()}" class="paid-checkbox w-5 h-5 accent-emerald-600 cursor-pointer" data-id="${data.id}" ${data.paid ? 'checked' : ''} aria-label="集金済み">`;
+                } else if (data.paid) {
+                    inner = `<span class="text-[10px] md:text-xs font-bold text-white bg-emerald-600 px-1 md:px-1.5 py-0.5 rounded-sm">済</span>`;
+                } else if (status === '〇') {
+                    inner = `<span class="text-[10px] md:text-xs text-stone-300">未</span>`;
+                }
+                paidHtml = `<div class="${paidWidth} ${cellBorderTop} border-r border-stone-200 shrink-0 flex justify-center items-center">${inner}</div>`;
+            }
+
             // --- コメント列 ---
             const commentLen = (data.comment || '').length;
             const minW = commentLen > 8 ? `min-width: ${commentLen * 1.2}em;` : 'min-width: 100%;';
@@ -407,7 +470,7 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed 
                 </div>
             `;
 
-            row.innerHTML = dragCellHtml + catCellHtml + nameHtml + statusHtml + commentHtml;
+            row.innerHTML = dragCellHtml + catCellHtml + nameHtml + statusHtml + paidHtml + commentHtml;
             bodyDiv.appendChild(row);
         });
 
@@ -445,6 +508,35 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed 
             <span class="text-rose-600">× 欠席 ${counts['×']}人</span>
             <span class="text-stone-400 font-normal ml-2">（表示中 ${visibleTotal}人）</span>
         `;
+
+        renderCollectArea(showCollect);
+    }
+
+    // 集金の集計（絞り込みに関係なく全員分）
+    function renderCollectArea(showCollect) {
+        const area = root.querySelector('#collectArea');
+        area.classList.toggle('hidden', !showCollect);
+        if (!showCollect) return;
+
+        const attending = rsvpDataList.filter((d) => normalizeStatus(d.status) === '〇');
+        const paidCount = rsvpDataList.filter((d) => d.paid).length;
+        const unpaidAttending = attending.filter((d) => !d.paid).length;
+        const yen = (n) => `${n.toLocaleString()}円`;
+
+        root.querySelector('#collectSummary').innerHTML = `
+            <span class="text-emerald-700 whitespace-nowrap">集金済み ${paidCount}人${feeAmount ? `（${yen(paidCount * feeAmount)}）` : ''}</span>
+            <span class="text-stone-300 mx-1">/</span>
+            <span class="whitespace-nowrap">参加 ${attending.length}人${feeAmount ? `（${yen(attending.length * feeAmount)}）` : ''}</span>
+            ${unpaidAttending > 0
+                ? `<span class="ml-1 text-rose-600 whitespace-nowrap">未集金 ${unpaidAttending}人</span>`
+                : (attending.length > 0 ? '<span class="ml-1 text-emerald-700 whitespace-nowrap">全員集金済み</span>' : '')}
+        `;
+
+        const btn = root.querySelector('#collectBtn');
+        btn.textContent = collectMode ? 'チェックを終える' : '集金チェック（幹事用）';
+        btn.classList.toggle('bg-[#7B2C3A]', collectMode);
+        btn.classList.toggle('text-white', collectMode);
+        root.querySelector('#unpaidOnlyLabel').classList.toggle('hidden', !collectMode);
     }
 
     // 並び替えた順番を一括で保存（別カテゴリーの位置に移したらカテゴリーも変更）

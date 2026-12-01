@@ -7,7 +7,8 @@ rules_version = '2';
 //   events/{eventId}                   … イベント本体（誰でも読める。パスワードは置かない）
 //   events/{eventId}/private/admin     … 管理用パスワード（誰も読めない）
 //   events/{eventId}/admins/{uid}      … 管理者として認証済みの端末（匿名ログインのuid）
-//   events/{eventId}/rsvps/{rsvpId}    … 名簿
+//   events/{eventId}/rsvps/{rsvpId}    … 名簿（出欠確認）
+//   events/{eventId}/answers/{answerId} … 日程調整の回答（type == 'schedule' のイベントのみ）
 //
 // 【管理者の仕組み】
 //   正しいパスワードを付けて admins/{自分のuid} を作成できた端末だけが管理者。
@@ -72,7 +73,11 @@ service cloud.firestore {
         && optString(data, 'address', 500)
         && optString(data, 'shopUrl', 2000)
         && optString(data, 'description', 10000)
-        && (!('categories' in data) || (data.categories is list && data.categories.size() <= 50));
+        && (!('categories' in data) || (data.categories is list && data.categories.size() <= 50))
+        // 種類：出欠確認（rsvp。旧データは type 無し）／日程調整（schedule）
+        && (!('type' in data) || data.type in ['rsvp', 'schedule'])
+        && (!('candidates' in data) || (data.candidates is list && data.candidates.size() <= 30))
+        && optString(data, 'decidedId', 40);
     }
 
     function validRsvp(data) {
@@ -82,7 +87,25 @@ service cloud.firestore {
         && optString(data, 'category', 200)
         && optString(data, 'status', 10)
         && optString(data, 'comment', 1000)
-        && (!('order' in data) || data.order is number);
+        && (!('order' in data) || data.order is number)
+        && (!('paid' in data) || data.paid is bool);
+    }
+
+    // 集金済みの印（paid）は管理者だけが付け外しできる
+    function paidUnchanged() {
+      return request.resource.data.get('paid', false)
+        == (resource == null ? false : resource.data.get('paid', false));
+    }
+
+    function validAnswer(data) {
+      return data.keys().hasOnly(['name', 'answers', 'comment', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 100
+        && data.answers is map && data.answers.size() <= 30
+        && optString(data, 'comment', 1000);
+    }
+
+    function isSchedule(eventId) {
+      return get(eventPath(eventId)).data.get('type', 'rsvp') == 'schedule';
     }
 
     match /events/{eventId} {
@@ -143,6 +166,20 @@ service cloud.firestore {
         allow create, update: if signedIn()
           && exists(eventPath(eventId))
           && validRsvp(request.resource.data)
+          && (isOpen(get(eventPath(eventId)).data) || isAdmin(eventId))
+          && (paidUnchanged() || isAdmin(eventId));
+        allow delete: if isAdmin(eventId)
+          || (exists(eventPath(eventId)) && isExpired(get(eventPath(eventId)).data));
+      }
+
+      // ---- 日程調整の回答 ----
+      match /answers/{answerId} {
+        allow read: if true;
+        // 回答締切後は管理者のみ追加・変更できる
+        allow create, update: if signedIn()
+          && exists(eventPath(eventId))
+          && isSchedule(eventId)
+          && validAnswer(request.resource.data)
           && (isOpen(get(eventPath(eventId)).data) || isAdmin(eventId));
         allow delete: if isAdmin(eventId)
           || (exists(eventPath(eventId)) && isExpired(get(eventPath(eventId)).data));
