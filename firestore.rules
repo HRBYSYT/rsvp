@@ -159,7 +159,11 @@ service cloud.firestore {
           && request.auth.uid == uid
           && request.resource.data.keys().hasOnly(['pin', 'createdAt'])
           && request.resource.data.pin == getAfter(privatePath(eventId)).data.pin;
-        allow update: if false;
+        // パスワードの再確認（削除の前など）：正しいパスワードのときだけ更新できる
+        allow update: if signedIn()
+          && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['pin', 'createdAt'])
+          && request.resource.data.pin == get(privatePath(eventId)).data.pin;
         allow delete: if signedIn() && request.auth.uid == uid;
       }
 

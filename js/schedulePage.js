@@ -48,7 +48,7 @@ function splitName(a) {
     return { lastName: a.name || '', firstName: '' };
 }
 
-export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, eventUrl, ensureAdmin }) {
+export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, eventUrl, ensureAdmin, requirePin }) {
     const eventRef = doc(db, "events", id);
     const answersRef = collection(db, "events", id, "answers");
     const candidates = eventData.candidates || [];
@@ -150,7 +150,7 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
 
     setupCopyButton(document.getElementById('copyBtn'), eventUrl, showManualCopy);
     setupCalendarButtons(appDiv, eventUrl);
-    setupDeleteButton(document.getElementById('deleteEventBtn'), { id, user, ensureAdmin });
+    setupDeleteButton(document.getElementById('deleteEventBtn'), { id, user, requirePin });
 
     const answerForm = document.getElementById('answerForm');
     const toggleAnswerBtn = document.getElementById('toggleAnswerBtn');

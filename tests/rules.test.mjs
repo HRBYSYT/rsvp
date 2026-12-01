@@ -268,3 +268,12 @@ test('日程調整：決定と出欠確認への切り替えは管理者のみ�
     await assertFails(convert(bob));
     await assertSucceeds(convert(alice));
 });
+
+test('削除前のパスワード再確認：正しいパスワードのときだけ自分の管理者登録を更新できる', async () => {
+    const alice = env.authenticatedContext('alice').firestore();
+    await createEvent(alice, 'alice');
+    await assertFails(updateDoc(doc(alice, 'events', 'ev1', 'admins', 'alice'), { pin: '0000', createdAt: serverTimestamp() }));
+    await assertSucceeds(updateDoc(doc(alice, 'events', 'ev1', 'admins', 'alice'), { pin: '1234', createdAt: serverTimestamp() }));
+    const bob = env.authenticatedContext('bob').firestore();
+    await assertFails(updateDoc(doc(bob, 'events', 'ev1', 'admins', 'alice'), { pin: '1234', createdAt: serverTimestamp() }));
+});

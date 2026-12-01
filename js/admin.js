@@ -1,6 +1,6 @@
 // 管理者の確認と、イベントの完全削除（出欠確認・日程調整で共通）
 import {
-    doc, collection, getDoc, getDocs, writeBatch, deleteField, serverTimestamp,
+    doc, collection, getDoc, getDocs, updateDoc, writeBatch, deleteField, serverTimestamp,
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 import { db } from './firebase.js';
 import { showModal } from './ui.js';
@@ -61,10 +61,10 @@ export function createAdminGate({ id, user, eventData, expireAt, isAdminDevice }
     const myAdminRef = doc(db, "events", id, "admins", user.uid);
     let admin = isAdminDevice;
 
-    async function ensureAdmin(title) {
-        if (admin) return true;
-        const pin = await showModal('prompt', title, '管理用パスワード(4桁)を入力してください。');
-        if (pin === null) return false;
+    // パスワードを照合する（照合はサーバー側のルールで行う）
+    // まだ管理者でない端末：管理者登録を作る ／ 管理者の端末：登録をパスワード付きで更新する
+    // 戻り値: true=正しい / false=違う・失敗（メッセージ表示済み）
+    async function verifyPin(pin) {
         if (!/^[0-9]{4}$/.test(pin)) {
             await showModal('alert', 'エラー', 'パスワードが違います。');
             return false;
@@ -77,6 +77,10 @@ export function createAdminGate({ id, user, eventData, expireAt, isAdminDevice }
         }
 
         try {
+            if (admin) {
+                await updateDoc(myAdminRef, { pin, createdAt: serverTimestamp() });
+                return true;
+            }
             const batch = writeBatch(db);
             if (isLegacy) {
                 // 旧形式（イベント本体にパスワードがある）のデータを新形式に移す
@@ -96,15 +100,31 @@ export function createAdminGate({ id, user, eventData, expireAt, isAdminDevice }
         }
     }
 
-    return { ensureAdmin, isAdmin: () => admin };
+    // 管理者でなければパスワードを聞く（一度成功した端末は、次回から聞かない）
+    async function ensureAdmin(title) {
+        if (admin) return true;
+        const pin = await showModal('prompt', title, '管理用パスワード(4桁)を入力してください。');
+        if (pin === null) return false;
+        return verifyPin(pin);
+    }
+
+    // 管理者の端末でも、必ずパスワードを聞く（削除など取り消せない操作用）
+    async function requirePin(title, message) {
+        const pin = await showModal('prompt', title, message);
+        if (pin === null) return false;
+        return verifyPin(pin);
+    }
+
+    return { ensureAdmin, requirePin, isAdmin: () => admin };
 }
 
 // 「このイベントを完全に削除する」ボタンの処理
-export function setupDeleteButton(button, { id, user, ensureAdmin }) {
+// 取り消せない操作なので、管理者の端末でも毎回パスワードを入力してもらう
+export function setupDeleteButton(button, { id, user, requirePin }) {
     button.addEventListener('click', async () => {
-        if (!(await ensureAdmin('イベント削除'))) return;
-        const confirmDel = await showModal('confirm', '警告', '本当に回答データも含めて完全に削除しますか？<br>（この操作は取り消せません）');
-        if (!confirmDel) return;
+        const ok = await requirePin('イベント削除',
+            '本当に回答データも含めて完全に削除しますか？<br><span class="text-xs text-stone-500">（この操作は取り消せません）</span><br><br>削除する場合は、管理用パスワード(4桁)を入力してください。');
+        if (!ok) return;
         try {
             await deleteEventCompletely(id, user.uid);
             await showModal('alert', '完了', 'イベントと回答データを完全に削除しました。<br>トップ画面に戻ります。');

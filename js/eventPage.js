@@ -47,13 +47,13 @@ export async function renderEventPage(appDiv, id, user) {
     }
 
     const isAdminDevice = await checkAdminDevice(id, user.uid);
-    const { ensureAdmin } = createAdminGate({ id, user, eventData, expireAt, isAdminDevice });
+    const { ensureAdmin, requirePin } = createAdminGate({ id, user, eventData, expireAt, isAdminDevice });
 
     // 共有用のURL（余計なパラメータを除いたもの）
     const eventUrl = `${window.location.origin}${window.location.pathname}?id=${encodeURIComponent(id)}`;
 
     if (eventData.type === 'schedule') {
-        renderSchedulePage({ appDiv, id, user, eventData, expireAt, eventUrl, ensureAdmin });
+        renderSchedulePage({ appDiv, id, user, eventData, expireAt, eventUrl, ensureAdmin, requirePin });
         return;
     }
 
@@ -231,5 +231,5 @@ export async function renderEventPage(appDiv, id, user) {
     // ------------------------------------------
     // 削除
     // ------------------------------------------
-    setupDeleteButton(document.getElementById('deleteEventBtn'), { id, user, ensureAdmin });
+    setupDeleteButton(document.getElementById('deleteEventBtn'), { id, user, requirePin });
 }
