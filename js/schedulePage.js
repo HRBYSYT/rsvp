@@ -30,6 +30,18 @@ function writeErrorMessage(e, closed) {
     return '通信エラーが発生しました。電波の良いところでもう一度お試しください。';
 }
 
+// 表示用の名前（旧データは name 1つ、新しいデータは姓・名に分かれている）
+function displayName(a) {
+    if (a.lastName || a.firstName) return `${a.lastName || ''} ${a.firstName || ''}`.trim();
+    return a.name || '';
+}
+
+// 名簿に入れるときの姓・名
+function splitName(a) {
+    if (a.lastName || a.firstName) return { lastName: a.lastName || '', firstName: a.firstName || '' };
+    return { lastName: a.name || '', firstName: '' };
+}
+
 export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, eventUrl, ensureAdmin }) {
     const eventRef = doc(db, "events", id);
     const answersRef = collection(db, "events", id, "answers");
@@ -149,8 +161,12 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
         const values = (answer && answer.answers) || {};
         answerForm.innerHTML = `
             <div class="space-y-3 text-sm max-w-xl mx-auto">
-                ${answer ? `<p class="text-xs font-bold text-[#7B2C3A]">「${escapeHTML(answer.name)}」さんの回答を修正</p>` : ''}
-                <input type="text" id="ansName" name="${randomName()}" autocomplete="new-password" maxlength="100" class="w-full border border-stone-300 p-2 text-base focus:outline-none focus:border-[#7B2C3A] bg-white rounded-sm" placeholder="お名前" value="${escapeHTML(answer ? answer.name : '')}">
+                ${answer ? `<p class="text-xs font-bold text-[#7B2C3A]">「${escapeHTML(displayName(answer))}」さんの回答を修正</p>` : ''}
+                <div class="grid grid-cols-2 gap-3">
+                    <input type="text" id="ansLastName" name="${randomName()}" autocomplete="new-password" maxlength="100" class="w-full border border-stone-300 p-2 text-base focus:outline-none focus:border-[#7B2C3A] bg-white rounded-sm" placeholder="姓" value="${escapeHTML(answer ? splitName(answer).lastName : '')}">
+                    <input type="text" id="ansFirstName" name="${randomName()}" autocomplete="new-password" maxlength="100" class="w-full border border-stone-300 p-2 text-base focus:outline-none focus:border-[#7B2C3A] bg-white rounded-sm" placeholder="名" value="${escapeHTML(answer ? splitName(answer).firstName : '')}">
+                </div>
+                <p class="text-[10px] text-stone-400 -mt-1">※〇△×は未選択のままでも登録できます（幹事がまとめて名前を追加する場合など）。</p>
                 <div class="bg-white border border-stone-200 rounded-sm divide-y divide-stone-100">
                     ${candidates.map((c) => `
                         <div class="flex items-center justify-between gap-2 px-2 py-1.5" data-cand="${escapeHTML(c.id)}" data-value="${escapeHTML(values[c.id] || '')}">
@@ -188,7 +204,7 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
         document.getElementById('ansSubmitBtn').addEventListener('click', submitAnswer);
         const delBtn = document.getElementById('ansDeleteBtn');
         if (delBtn) delBtn.addEventListener('click', () => deleteAnswer(answer));
-        if (!answer) document.getElementById('ansName').focus();
+        if (!answer) document.getElementById('ansLastName').focus();
     }
 
     toggleAnswerBtn.addEventListener('click', () => {
@@ -197,16 +213,14 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
     });
 
     async function submitAnswer() {
-        const name = document.getElementById('ansName').value.trim();
-        if (!name) return showModal('alert', '入力エラー', 'お名前を入力してください。');
+        const lastName = document.getElementById('ansLastName').value.trim();
+        const firstName = document.getElementById('ansFirstName').value.trim();
+        if (!lastName && !firstName) return showModal('alert', '入力エラー', '姓名のどちらかは入力してください。');
         const values = {};
         answerForm.querySelectorAll('[data-cand]').forEach((row) => {
             const v = row.getAttribute('data-value');
             if (v) values[row.getAttribute('data-cand')] = v;
         });
-        if (Object.keys(values).length === 0) {
-            return showModal('alert', '入力エラー', '候補日に〇△×を付けてください。');
-        }
         const comment = document.getElementById('ansComment').value.trim();
 
         const btn = document.getElementById('ansSubmitBtn');
@@ -214,9 +228,9 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
         btn.textContent = '保存中...';
         try {
             if (editingId) {
-                await updateDoc(doc(answersRef, editingId), { name, answers: values, comment, updatedAt: serverTimestamp() });
+                await updateDoc(doc(answersRef, editingId), { lastName, firstName, name: deleteField(), answers: values, comment, updatedAt: serverTimestamp() });
             } else {
-                await addDoc(answersRef, { name, answers: values, comment, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+                await addDoc(answersRef, { lastName, firstName, answers: values, comment, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
             }
             closeAnswerForm();
             tableContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -230,7 +244,7 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
 
     async function deleteAnswer(answer) {
         if (!(await ensureAdmin('回答の削除'))) return;
-        const ok = await showModal('confirm', '回答の削除', `「${escapeHTML(answer.name)}」さんの回答を削除しますか？`);
+        const ok = await showModal('confirm', '回答の削除', `「${escapeHTML(displayName(answer))}」さんの回答を削除しますか？`);
         if (!ok) return;
         try {
             await deleteDoc(doc(answersRef, answer.id));
@@ -271,7 +285,7 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
                 <th class="${th} text-rose-600 w-9 border-r border-stone-200">×</th>
                 ${answers.map((a) => `
                     <th class="${th} max-w-[5.5rem]">
-                        <button type="button" data-edit="${escapeHTML(a.id)}" class="block max-w-[5.5rem] truncate mx-auto ${open ? 'text-stone-700 underline decoration-dotted underline-offset-2 hover:text-[#7B2C3A]' : 'text-stone-700 cursor-default'}" title="${escapeHTML(a.name)}">${escapeHTML(a.name)}</button>
+                        <button type="button" data-edit="${escapeHTML(a.id)}" class="block max-w-[5.5rem] truncate mx-auto ${open ? 'text-stone-700 underline decoration-dotted underline-offset-2 hover:text-[#7B2C3A]' : 'text-stone-700 cursor-default'}" title="${escapeHTML(displayName(a))}">${escapeHTML(displayName(a))}</button>
                     </th>`).join('')}
             </tr>`;
 
@@ -325,7 +339,7 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
             <div class="text-xs font-bold text-stone-500 pl-1">コメント</div>
             ${withComments.map((a) => `
                 <div class="text-xs md:text-sm text-stone-700 bg-white border border-stone-200 rounded-sm px-2 py-1.5 break-words">
-                    <span class="font-bold">${escapeHTML(a.name)}</span><span class="text-stone-300 mx-1.5">|</span>${escapeHTML(a.comment)}
+                    <span class="font-bold">${escapeHTML(displayName(a))}</span><span class="text-stone-300 mx-1.5">|</span>${escapeHTML(a.comment)}
                 </div>`).join('')}` : '';
     }
 
@@ -424,8 +438,7 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
         answers.forEach((a, i) => {
             const v = (a.answers || {})[decided.id];
             ops.push((b) => b.set(doc(rsvpsRef), {
-                lastName: a.name || '',
-                firstName: '',
+                ...splitName(a),
                 gender: '',
                 category: '',
                 status: TO_RSVP_STATUS[v] || '-',

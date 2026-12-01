@@ -219,10 +219,15 @@ test('日程調整：作成でき、誰でも回答・修正できる', async ()
     await assertSucceeds(createEvent(alice, 'alice', 'sc', '1234', scheduleExtra));
     const bob = env.authenticatedContext('bob').firestore();
     const ref = doc(bob, 'events', 'sc', 'answers', 'a1');
-    await assertSucceeds(setDoc(ref, { name: 'ボブ', answers: { c1: 'o', c2: 'x' }, comment: '', createdAt: serverTimestamp(), updatedAt: serverTimestamp() }));
+    await assertSucceeds(setDoc(ref, { lastName: '山田', firstName: '太郎', answers: { c1: 'o', c2: 'x' }, comment: '', createdAt: serverTimestamp(), updatedAt: serverTimestamp() }));
     await assertSucceeds(updateDoc(ref, { answers: { c1: 't' }, updatedAt: serverTimestamp() }));
+    // 〇△×が未選択でも登録できる（幹事が名前だけ追加する場合）
+    await assertSucceeds(setDoc(doc(bob, 'events', 'sc', 'answers', 'a4'), { lastName: '佐藤', firstName: '', answers: {}, comment: '' }));
+    // 初期の形式（name 1つ）の回答も修正できる
+    await assertSucceeds(setDoc(doc(bob, 'events', 'sc', 'answers', 'a5'), { name: '鈴木', answers: {} }));
+    await assertSucceeds(updateDoc(doc(bob, 'events', 'sc', 'answers', 'a5'), { lastName: '鈴木', firstName: '一郎', name: deleteField() }));
     // 名前なし・余計な項目は不可
-    await assertFails(setDoc(doc(bob, 'events', 'sc', 'answers', 'a2'), { name: '', answers: {} }));
+    await assertFails(setDoc(doc(bob, 'events', 'sc', 'answers', 'a2'), { lastName: '', firstName: '', answers: {} }));
     await assertFails(setDoc(doc(bob, 'events', 'sc', 'answers', 'a3'), { name: 'x', answers: {}, paid: true }));
     // 回答の削除は管理者のみ
     await assertFails(deleteDoc(ref));

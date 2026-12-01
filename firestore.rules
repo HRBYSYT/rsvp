@@ -98,8 +98,12 @@ service cloud.firestore {
     }
 
     function validAnswer(data) {
-      return data.keys().hasOnly(['name', 'answers', 'comment', 'createdAt', 'updatedAt'])
-        && data.name is string && data.name.size() > 0 && data.name.size() <= 100
+      // 名前は姓・名に分けて保存（name は初期の形式。どれか1つは必須）
+      return data.keys().hasOnly(['lastName', 'firstName', 'name', 'answers', 'comment', 'createdAt', 'updatedAt'])
+        && optString(data, 'lastName', 100)
+        && optString(data, 'firstName', 100)
+        && optString(data, 'name', 100)
+        && (data.get('lastName', '') != '' || data.get('firstName', '') != '' || data.get('name', '') != '')
         && data.answers is map && data.answers.size() <= 30
         && optString(data, 'comment', 1000);
     }
