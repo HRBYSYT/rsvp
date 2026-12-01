@@ -4,7 +4,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 import { db } from './firebase.js';
 import {
-    escapeHTML, randomName, formatDateDisplay, formatDateJa, formatCandidate, isDeadlinePassed, computeExpireAt, RETENTION_DAYS,
+    escapeHTML, randomName, formatDateDisplay, formatDateJa, formatCandidate, weekdayJa, isDeadlinePassed, computeExpireAt, RETENTION_DAYS,
 } from './utils.js';
 import { showModal, showManualCopy, svgEdit, svgMaru, svgSankaku, svgBatsu } from './ui.js';
 import { lineShareUrl } from './share.js';
@@ -118,7 +118,7 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
             <h2 class="text-base md:text-lg font-bold text-stone-800 tracking-wider pl-1">回答状況</h2>
             <span id="answerCount" class="text-xs md:text-sm font-bold text-stone-500"></span>
         </div>
-        <p class="text-[10px] text-stone-400 mb-1 pl-1 leading-snug">※名前を押すと、その人の回答を修正できます。<span class="text-amber-600">★</span>は〇が一番多い日程です。</p>
+        <p class="text-[10px] text-stone-400 mb-1 pl-1 leading-snug">※名前を押すと、その人の回答を修正できます。<span class="text-amber-600">★</span>は〇が一番多い日程です。人数が多いときは、名前の部分を横にスクロールできます。</p>
         <div id="tableContainer" class="bg-white border border-stone-200 rounded-sm shadow-sm overflow-x-auto">
             <div class="text-center text-stone-400 text-xs py-6">読み込み中...</div>
         </div>
@@ -273,18 +273,25 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
         });
         const bestO = Math.max(0, ...stats.map((s) => s.o));
 
-        const th = "px-1.5 py-1.5 font-bold text-stone-500 border-b border-stone-300 bg-[#F4F1EA] whitespace-nowrap";
-        const td = "px-1.5 py-1.5 border-t border-stone-200 text-center";
-        const stickyCol = "sticky left-0 z-10 border-r border-stone-200 text-left";
+        // 日程と〇△×の数は横スクロールしても固定し、名前の列だけがスクロールする
+        // （left の値は、左にある固定列の幅の合計）
+        const th = "px-1 py-1.5 font-bold text-stone-500 border-b border-stone-300 bg-[#F4F1EA] whitespace-nowrap";
+        const td = "px-1 py-1.5 border-b border-stone-200 text-center";
+        const fixed = [
+            "sticky left-0 z-10 w-[6.75rem] min-w-[6.75rem] max-w-[6.75rem] md:w-[9rem] md:min-w-[9rem] md:max-w-[9rem] text-left pl-1.5",
+            "sticky left-[6.75rem] md:left-[9rem] z-10 w-8 min-w-[2rem] md:w-10 md:min-w-[2.5rem]",
+            "sticky left-[8.75rem] md:left-[11.5rem] z-10 w-8 min-w-[2rem] md:w-10 md:min-w-[2.5rem]",
+            "sticky left-[10.75rem] md:left-[14rem] z-10 w-8 min-w-[2rem] md:w-10 md:min-w-[2.5rem] border-r-2 border-r-stone-300",
+        ];
 
         const header = `
             <tr>
-                <th class="${th} ${stickyCol} min-w-[7.5rem]">日程</th>
-                <th class="${th} text-emerald-600 w-9">〇</th>
-                <th class="${th} text-amber-500 w-9">△</th>
-                <th class="${th} text-rose-600 w-9 border-r border-stone-200">×</th>
+                <th class="${th} ${fixed[0]}">日程</th>
+                <th class="${th} ${fixed[1]} text-emerald-600">〇</th>
+                <th class="${th} ${fixed[2]} text-amber-500">△</th>
+                <th class="${th} ${fixed[3]} text-rose-600">×</th>
                 ${answers.map((a) => `
-                    <th class="${th} max-w-[5.5rem]">
+                    <th class="${th} min-w-[3.5rem] max-w-[5.5rem] px-1.5">
                         <button type="button" data-edit="${escapeHTML(a.id)}" class="block max-w-[5.5rem] truncate mx-auto ${open ? 'text-stone-700 underline decoration-dotted underline-offset-2 hover:text-[#7B2C3A]' : 'text-stone-700 cursor-default'}" title="${escapeHTML(displayName(a))}">${escapeHTML(displayName(a))}</button>
                     </th>`).join('')}
             </tr>`;
@@ -294,28 +301,32 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
             const isBest = bestO > 0 && s.o === bestO;
             const isDecided = decided && c.id === decided.id;
             const rowBg = isDecided ? 'bg-[#F4F1EA]' : (isBest ? 'bg-amber-50' : 'bg-white');
+            const [m, d] = c.date.split('-').slice(1).map((x) => parseInt(x, 10));
             return `
-                <tr class="${rowBg}">
-                    <td class="${td} ${stickyCol} ${rowBg} font-bold text-stone-700 whitespace-nowrap">
-                        <div class="flex items-center gap-1">
+                <tr>
+                    <td class="${td} ${fixed[0]} ${rowBg} font-bold text-stone-700">
+                        <div class="flex items-center gap-0.5 whitespace-nowrap">
                             ${isBest ? '<span class="text-amber-600" aria-label="〇が一番多い">★</span>' : ''}
-                            <span>${escapeHTML(formatCandidate(c))}</span>
-                            ${isDecided ? '<span class="text-[10px] text-white bg-[#7B2C3A] px-1 rounded-sm">決定</span>' : ''}
+                            <span>${m}/${d}(${escapeHTML(weekdayJa(c.date))})</span>
                         </div>
-                        ${decideMode ? `<button type="button" data-decide="${escapeHTML(c.id)}" class="mt-1 text-[10px] md:text-xs font-bold text-white bg-[#7B2C3A] hover:bg-[#5A1F29] px-2 py-0.5 rounded-sm transition">この日に決定</button>` : ''}
+                        <div class="flex items-center gap-1 whitespace-nowrap text-[10px] md:text-xs font-normal text-stone-500 leading-tight">
+                            ${c.startTime ? `<span>${escapeHTML(c.startTime)}〜</span>` : ''}
+                            ${isDecided ? '<span class="font-bold text-white bg-[#7B2C3A] px-1 rounded-sm">決定</span>' : ''}
+                        </div>
+                        ${decideMode ? `<button type="button" data-decide="${escapeHTML(c.id)}" class="block mt-1 text-[10px] md:text-xs font-bold text-white bg-[#7B2C3A] hover:bg-[#5A1F29] px-1.5 py-0.5 rounded-sm transition whitespace-nowrap">この日に決定</button>` : ''}
                     </td>
-                    <td class="${td} font-bold text-emerald-600">${s.o}</td>
-                    <td class="${td} font-bold text-amber-500">${s.t}</td>
-                    <td class="${td} font-bold text-rose-600 border-r border-stone-200">${s.x}</td>
+                    <td class="${td} ${fixed[1]} ${rowBg} font-bold text-emerald-600">${s.o}</td>
+                    <td class="${td} ${fixed[2]} ${rowBg} font-bold text-amber-500">${s.t}</td>
+                    <td class="${td} ${fixed[3]} ${rowBg} font-bold text-rose-600">${s.x}</td>
                     ${answers.map((a) => {
                         const v = (a.answers || {})[c.id];
-                        return `<td class="${td}">${SYMBOLS[v] || '<span class="text-stone-300">-</span>'}</td>`;
+                        return `<td class="${td} ${rowBg}">${SYMBOLS[v] || '<span class="text-stone-300">-</span>'}</td>`;
                     }).join('')}
                 </tr>`;
         }).join('');
 
         tableContainer.innerHTML = `
-            <table class="text-xs md:text-sm border-collapse min-w-full">
+            <table class="text-xs md:text-sm border-separate border-spacing-0 min-w-full [&_tbody_tr:last-child_td]:border-b-0">
                 <thead>${header}</thead>
                 <tbody>${rows}</tbody>
             </table>
