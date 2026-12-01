@@ -10,6 +10,7 @@ on:
     paths:
       - 'src/**'
       - 'scripts/build-pages.mjs'
+      - 'scripts/build-articles.mjs'
       - 'index.html'
       - 'app.js'
       - 'js/**'
@@ -33,7 +34,7 @@ jobs:
         run: npx --yes tailwindcss@3.4.17 -i ./src/input.css -o ./styles.css --minify
       - name: 変更があればコミット
         run: |
-          FILES="styles.css index.html schedule/index.html warikan/index.html sitemap.xml"
+          FILES="styles.css index.html schedule/index.html warikan/index.html articles sitemap.xml"
           git add $FILES
           if git diff --cached --quiet; then
             echo "変更はありません"

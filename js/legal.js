@@ -25,6 +25,10 @@ export function setupFooter() {
         });
     });
 
+    // 記事のページなどから /#privacy・/#disclaimer で来たら、そのモーダルを開く
+    const fromHash = { '#privacy': 'privacyModal', '#disclaimer': 'disclaimerModal' }[window.location.hash];
+    if (fromHash) document.getElementById(fromHash)?.showModal();
+
     // お問い合わせ：URL未設定（href="#"）の間は「準備中」と表示
     const contact = document.getElementById('contactLink');
     if (contact) {

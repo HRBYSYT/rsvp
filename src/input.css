@@ -73,3 +73,91 @@
 }
 .lp-links b { @apply block text-[#7B2C3A]; }
 .lp-links span { @apply block text-xs text-stone-500 mt-0.5; }
+
+/* ===== 解説記事（articles/） ===== */
+.art-site-head {
+    @apply max-w-3xl mx-auto px-4 pt-5 pb-3 flex items-center justify-between gap-3;
+}
+.art-brand { @apply flex items-center gap-2 font-bold text-[#7B2C3A] tracking-wider text-sm md:text-base; }
+.art-brand img { @apply rounded-md; }
+.art-site-head nav { @apply flex gap-1 text-xs md:text-sm; }
+.art-site-head nav a { @apply px-2 py-1.5 rounded-sm text-stone-600 hover:text-[#7B2C3A] hover:bg-white transition; }
+.art-wrap { @apply max-w-3xl mx-auto px-4 pb-10; }
+.art-crumbs { @apply flex flex-wrap items-center gap-1.5 text-[11px] text-stone-500 mb-3 px-1; }
+.art-crumbs a { @apply hover:text-[#7B2C3A] hover:underline; }
+.art-crumbs span:last-child { @apply text-stone-400 truncate max-w-[16rem]; }
+.art {
+    @apply bg-[#FCFBF7] shadow-xl border border-stone-200 border-t-[6px] border-t-[#7B2C3A] rounded-sm
+           px-4 py-6 md:px-10 md:py-10 text-[15px] md:text-base text-stone-700 leading-[1.95];
+}
+.art h1 { @apply text-xl md:text-2xl font-bold text-stone-800 leading-snug mb-2; }
+.art-meta { @apply text-xs text-stone-400 mb-6 pb-4 border-b-2 border-[#7B2C3A]; }
+.art h2 {
+    @apply text-lg md:text-xl font-bold text-stone-800 mt-12 mb-4 pb-2 border-b border-stone-300
+           scroll-mt-4 leading-snug;
+}
+.art h2::before { content: ''; @apply inline-block w-1.5 h-5 bg-[#7B2C3A] mr-2 align-[-0.15em] rounded-sm; }
+.art h3 { @apply text-base md:text-lg font-bold text-stone-800 mt-8 mb-2 leading-snug; }
+.art p { @apply mb-4; }
+.art ul, .art ol { @apply mb-5 pl-6 space-y-1.5; }
+.art ul { @apply list-disc; }
+.art ol { @apply list-decimal; }
+.art li::marker { @apply text-[#7B2C3A]; }
+.art strong { @apply text-stone-900 bg-[linear-gradient(transparent_60%,#F6E3C6_60%)]; }
+.art a { @apply text-[#7B2C3A] underline underline-offset-2 hover:text-[#5A1F29]; }
+.art table { @apply w-full text-sm border-collapse mb-6; }
+.art th { @apply bg-[#F4F1EA] font-bold text-stone-700 text-left border border-stone-200 px-3 py-2; }
+.art td { @apply border border-stone-200 px-3 py-2 align-top bg-white; }
+.art-table-wrap { @apply overflow-x-auto mb-6; }
+.art-table-wrap table { @apply mb-0 min-w-[32rem]; }
+
+.art-toc { @apply bg-white border border-stone-200 rounded-sm px-4 py-3 mb-8; }
+.art-toc-title { @apply font-bold text-stone-700 text-sm mb-1; }
+.art-toc ol { @apply mb-0 text-sm space-y-0.5; }
+.art-toc a { @apply no-underline text-stone-600 hover:text-[#7B2C3A] hover:underline; }
+
+/* まとめ・ポイントの枠 */
+.art-point { @apply bg-white border-2 border-[#7B2C3A] rounded-sm px-4 py-3 mb-6; }
+.art-point-title { @apply font-bold text-[#7B2C3A] mb-1; }
+.art-point ul, .art-point ol { @apply mb-0; }
+.art-note { @apply bg-[#F4F1EA] border-l-4 border-stone-400 px-4 py-3 mb-6 text-sm; }
+.art-note p:last-child { @apply mb-0; }
+
+/* そのまま使える文例 */
+.art-template {
+    @apply bg-white border border-dashed border-stone-400 rounded-sm px-4 py-3 mb-6 text-sm leading-relaxed
+           whitespace-pre-wrap font-sans text-stone-700;
+}
+.art-template-label { @apply text-xs font-bold text-stone-500 mb-1; }
+
+/* チェックリスト */
+.art-check { @apply list-none pl-0 space-y-1.5; }
+.art-check li { @apply relative pl-7; }
+.art-check li::before {
+    content: ''; @apply absolute left-0 top-[0.45em] w-4 h-4 border-2 border-[#7B2C3A] rounded-sm bg-white;
+}
+
+/* ツールへの案内 */
+.art-cta { @apply my-8 bg-white border border-stone-200 border-l-4 border-l-[#7B2C3A] rounded-sm px-4 py-4 shadow-sm; }
+.art-cta-title { @apply font-bold text-stone-800 mb-1; }
+.art-cta p { @apply text-sm mb-3; }
+.art .art-cta-btn {
+    @apply inline-block bg-[#7B2C3A] text-white no-underline font-bold text-sm px-5 py-2.5 rounded-sm shadow
+           hover:bg-[#5A1F29] hover:text-white transition;
+}
+
+/* よくある質問 */
+.art-faq { @apply bg-white border border-stone-200 rounded-sm divide-y divide-stone-200 mb-6; }
+.art-faq summary { @apply cursor-pointer select-none px-4 py-3 font-bold text-stone-700 list-none flex justify-between gap-2; }
+.art-faq summary::-webkit-details-marker { display: none; }
+.art-faq summary::after { content: '＋'; @apply text-[#7B2C3A] shrink-0; }
+.art-faq details[open] summary::after { content: '－'; }
+.art-faq details > div { @apply px-4 pb-3 text-sm; }
+.art-faq details > div p:last-child { @apply mb-0; }
+
+.art-related, .art-index { @apply list-none pl-0 space-y-2; }
+.art-related a, .art-index a {
+    @apply block no-underline bg-white border border-stone-200 rounded-sm px-4 py-3 text-stone-800 font-bold
+           hover:border-[#7B2C3A] transition;
+}
+.art-index span { @apply block text-xs font-normal text-stone-500 mt-1 leading-relaxed; }

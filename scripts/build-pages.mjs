@@ -10,6 +10,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { buildArticles, loadArticles } from './build-articles.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = 'https://rsvp.hrby.jp.net';
@@ -220,7 +221,13 @@ function aboutHTML(p) {
             ${faq.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('\n            ')}
         </div>
 
-        <h3 class="lp-h3">ほかの機能・ツール</h3>
+        ${ARTICLES.length ? `<h3 class="lp-h3">幹事に役立つ記事</h3>
+        <ul class="lp-links">
+            ${ARTICLES.map((a) => `<li><a href="${a.path}"><b>${esc(a.h1)}</b></a></li>`).join('\n            ')}
+            <li><a href="/articles/"><b>記事一覧を見る →</b></a></li>
+        </ul>
+
+        ` : ''}<h3 class="lp-h3">ほかの機能・ツール</h3>
         <ul class="lp-links">
             ${NAV.filter((n) => n.key !== p.key).map((n) => `<li><a href="${n.path}"><b>${esc(n.label)}</b><span>${esc(n.desc)}</span></a></li>`).join('\n            ')}
             <li><a href="https://hrby.jp.net/"><b>HRBY Tools のほかのツール</b><span>動画編集・デザイン向けの無料ツール「RatioKit」など</span></a></li>
@@ -231,6 +238,7 @@ function aboutHTML(p) {
 // ------------------------------------------------------------------
 // 生成
 // ------------------------------------------------------------------
+const ARTICLES = loadArticles();
 const template = readFileSync(join(ROOT, 'src/page.html'), 'utf8');
 for (const p of PAGES) {
     const html = template
@@ -245,16 +253,19 @@ for (const p of PAGES) {
     console.log(`生成: ${p.file}`);
 }
 
+// 解説記事
+const articleUrls = buildArticles();
+
 // サイトマップ（各イベントのページは個人情報を含むため載せない）
 const today = new Date().toISOString().slice(0, 10);
 const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
 <!-- 検索エンジン向けのページ一覧（scripts/build-pages.mjs が自動で作ります）。各イベントのページ（?id=…）は個人情報を含むため載せない -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${PAGES.map((p) => `  <url>
-    <loc>${SITE}${p.path}</loc>
+${[...PAGES.map((p) => [p.path, p.path === '/' ? '1.0' : '0.8']), ...articleUrls.map((u) => [u, '0.6'])].map(([path, priority]) => `  <url>
+    <loc>${SITE}${path}</loc>
     <lastmod>${today}</lastmod>
     <changefreq>monthly</changefreq>
-    <priority>${p.path === '/' ? '1.0' : '0.8'}</priority>
+    <priority>${priority}</priority>
   </url>`).join('\n')}
 </urlset>
 `;
