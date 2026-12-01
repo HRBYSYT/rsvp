@@ -38,3 +38,38 @@
 .legal-body ul { @apply list-disc pl-5 mb-2 space-y-0.5; }
 .legal-body a { @apply text-blue-600 underline hover:text-blue-800 break-words; }
 .legal-meta { @apply text-xs text-stone-400 text-right mt-5; }
+
+/* ===== サービスの説明（トップ・機能ごとのページの下） ===== */
+.lp { @apply max-w-2xl mx-auto px-4 pb-6 text-sm text-stone-700 leading-relaxed; }
+.lp-nav { @apply flex justify-center gap-1.5 mb-6; }
+.lp-nav a {
+    @apply px-3 py-1.5 text-xs md:text-sm font-bold rounded-sm border border-stone-300 bg-white text-stone-600
+           hover:border-[#7B2C3A] hover:text-[#7B2C3A] transition;
+}
+.lp-nav a[aria-current="page"] { @apply bg-[#7B2C3A] border-[#7B2C3A] text-white; }
+.lp-h2 { @apply text-lg md:text-xl font-bold text-[#7B2C3A] text-center tracking-wider mb-3; }
+.lp-lead { @apply mb-6; }
+.lp-h3 { @apply font-bold text-stone-800 text-base mt-8 mb-3 pl-2 border-l-[3px] border-[#7B2C3A]; }
+.lp-steps { @apply grid gap-2 md:grid-cols-3; }
+.lp-steps li { @apply flex gap-3 md:flex-col md:gap-2 bg-[#FCFBF7] border border-stone-200 rounded-sm p-3; }
+.lp-step-num {
+    @apply shrink-0 w-7 h-7 rounded-full bg-[#7B2C3A] text-white font-bold text-sm flex items-center justify-center;
+}
+.lp-steps b, .lp-features b { @apply block text-stone-800; }
+.lp-steps p, .lp-features p { @apply text-xs text-stone-600 mt-0.5; }
+.lp-features { @apply grid gap-2 md:grid-cols-2; }
+.lp-features li { @apply bg-[#FCFBF7] border border-stone-200 rounded-sm p-3 border-l-[3px] border-l-[#7B2C3A]; }
+.lp-tags { @apply flex flex-wrap gap-1.5; }
+.lp-tags span { @apply text-xs bg-white border border-stone-200 rounded-full px-2.5 py-1 text-stone-600; }
+.lp-faq { @apply bg-[#FCFBF7] border border-stone-200 rounded-sm divide-y divide-stone-200; }
+.lp-faq summary { @apply cursor-pointer select-none px-3 py-2.5 font-bold text-stone-700 list-none flex justify-between gap-2; }
+.lp-faq summary::-webkit-details-marker { display: none; }
+.lp-faq summary::after { content: '＋'; @apply text-[#7B2C3A] shrink-0; }
+.lp-faq details[open] summary::after { content: '－'; }
+.lp-faq details p { @apply px-3 pb-3 text-stone-600 text-xs md:text-sm; }
+.lp-links { @apply grid gap-2 md:grid-cols-2; }
+.lp-links a {
+    @apply block h-full bg-white border border-stone-200 rounded-sm p-3 hover:border-[#7B2C3A] transition;
+}
+.lp-links b { @apply block text-[#7B2C3A]; }
+.lp-links span { @apply block text-xs text-stone-500 mt-0.5; }

@@ -4,7 +4,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 import { db } from './firebase.js';
 import {
-    escapeHTML, randomName, formatDateDisplay, formatDateJa, formatCandidate, weekdayJa, isDeadlinePassed, computeExpireAt, RETENTION_DAYS,
+    escapeHTML, randomName, formatDateDisplay, formatDateJa, formatCandidate, weekdayJa, isDeadlinePassed, computeExpireAt, RETENTION_DAYS, APP_ROOT,
 } from './utils.js';
 import { showModal, showManualCopy, svgEdit, svgMaru, svgSankaku, svgBatsu } from './ui.js';
 import { lineShareUrl } from './share.js';
@@ -143,7 +143,7 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
                 この日程調整は <span class="font-bold">${escapeHTML(formatDateJa(expireAt))}</span> 以降に、回答も含めて自動で削除されます。<br>
                 <span class="text-stone-400">（最後の候補日から${RETENTION_DAYS}日後）</span>
             </p>
-            <a href="${window.location.pathname}" target="_blank" rel="noopener noreferrer" class="text-xs text-stone-500 hover:text-[#7B2C3A] font-bold transition">別のイベントを新しく作る</a>
+            <a href="${APP_ROOT}" target="_blank" rel="noopener noreferrer" class="text-xs text-stone-500 hover:text-[#7B2C3A] font-bold transition">別のイベントを新しく作る</a>
             <button id="deleteEventBtn" type="button" class="text-[10px] text-stone-400 hover:text-red-500 transition">この日程調整を完全に削除する</button>
         </div>
     `;

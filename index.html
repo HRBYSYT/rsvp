@@ -1,32 +1,33 @@
 <!DOCTYPE html>
+<!-- このファイルは scripts/build-pages.mjs が src/page.html から自動で作ります。直接編集せず、そちらを編集してください。 -->
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>出欠確認システム｜登録不要・無料の出欠表作成ツール</title>
-    <meta name="description" content="登録不要・無料で使える出欠確認・日程調整・割り勘ツール。URLをLINEで送るだけで、候補日の〇△×や参加・未定・欠席を一覧で集計できます。決まった日程はそのまま出欠表に。集金チェック、立て替えの精算計算にも対応。">
-    <link rel="stylesheet" href="styles.css">
+    <title>出欠確認・日程調整・割り勘｜登録不要・無料でLINEで共有できる幹事ツール</title>
+    <meta name="description" content="登録不要・無料の出欠確認ツール。イベントを作ってURLをLINEで送るだけで、参加・未定・欠席を一覧で集計できます。会費の集金チェック、日程調整（決まったらそのまま出欠表に）、立て替えの割り勘計算まで、幹事の仕事がこれひとつで。">
+    <link rel="canonical" href="https://rsvp.hrby.jp.net/">
+    <link rel="stylesheet" href="/styles.css">
 
     <!-- ブラウザのタブ用（SVG に対応していないブラウザは PNG を使う） -->
-    <link rel="icon" href="favicon.svg" type="image/svg+xml">
-    <link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
     <!-- スマホのホーム画面に追加した時のアイコン用（角は iPhone 側で丸められる） -->
-    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
     <meta name="theme-color" content="#7B2C3A">
 
     <!-- ========== OGP（SNSでシェアしたときの表示） ========== -->
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="出欠確認システム">
-    <meta property="og:title" content="出欠確認システム｜登録不要・無料の出欠表作成ツール">
-    <meta property="og:description" content="イベントを作ってURLをLINEで送るだけ。参加・未定・欠席をみんなで入力して、一覧で集計できる無料の出欠確認ツールです。">
+    <meta property="og:title" content="出欠確認・日程調整・割り勘｜登録不要・無料でLINEで共有できる幹事ツール">
+    <meta property="og:description" content="イベントを作ってURLをLINEで送るだけ。出欠の集計・会費の集金チェック・日程調整・割り勘まで、登録不要・無料で使える幹事ツールです。">
     <meta property="og:url" content="https://rsvp.hrby.jp.net/">
     <meta property="og:locale" content="ja_JP">
     <!--
       ▼ OGP画像（シェア時のサムネイル）
       推奨サイズ：1200 × 630 px（PNG / JPG）
-      画像を差し替えるときは、リポジトリ直下の「ogp.png」を上書きしてください（いまは仮の画像です）。
-      ※ X（Twitter）・Facebook は相対パス（./ogp.png）を読めないため、必ず https:// から始まる絶対URLで指定します。
-         ファイル名を変える場合は、下の og:image と twitter:image の両方を書き換えてください。
+      画像を差し替えるときは、リポジトリ直下の「ogp.png」を上書きしてください。
+      ※ X（Twitter）・Facebook は相対パスを読めないため、https:// から始まる絶対URLで指定しています。
     -->
     <meta property="og:image" content="https://rsvp.hrby.jp.net/ogp.png">
     <meta property="og:image:width" content="1200">
@@ -35,17 +36,171 @@
 
     <!-- ========== Twitter（X）カード ========== -->
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="出欠確認システム｜登録不要・無料の出欠表作成ツール">
-    <meta name="twitter:description" content="イベントを作ってURLをLINEで送るだけ。参加・未定・欠席を一覧で集計できる無料の出欠確認ツール。">
+    <meta name="twitter:title" content="出欠確認・日程調整・割り勘｜登録不要・無料でLINEで共有できる幹事ツール">
+    <meta name="twitter:description" content="イベントを作ってURLをLINEで送るだけ。出欠の集計・会費の集金チェック・日程調整・割り勘まで、登録不要・無料で使える幹事ツールです。">
     <meta name="twitter:image" content="https://rsvp.hrby.jp.net/ogp.png">
-    <!-- X のアカウントがあれば有効化：<meta name="twitter:site" content="@your_account"> -->
+
+    <!-- ========== 検索エンジン向けの補足情報（構造化データ） ========== -->
+    <script type="application/ld+json">
+    [
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "出欠確認・日程調整・割り勘",
+        "url": "https://rsvp.hrby.jp.net/",
+        "description": "登録不要・無料の出欠確認ツール。イベントを作ってURLをLINEで送るだけで、参加・未定・欠席を一覧で集計できます。会費の集金チェック、日程調整（決まったらそのまま出欠表に）、立て替えの割り勘計算まで、幹事の仕事がこれひとつで。",
+        "applicationCategory": "UtilitiesApplication",
+        "operatingSystem": "Web",
+        "inLanguage": "ja",
+        "isAccessibleForFree": true,
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "JPY"
+        },
+        "featureList": [
+          "出欠を一覧で集計",
+          "回答締切",
+          "会費の集金チェック",
+          "カレンダーに追加",
+          "割り勘・精算",
+          "お店の情報"
+        ],
+        "publisher": {
+          "@type": "Organization",
+          "name": "HRBY Tools"
+        }
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "LINEのグループでも使えますか？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "はい。「LINEで送る」ボタンでグループに共有すると、メンバーはURLを開いて名前と出欠を入れるだけで回答できます。LINEのアカウントを持っていない人も、URLがあれば回答できます。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "日にちがまだ決まっていない場合は？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "「日程調整」で候補日を出して〇△×で回答してもらい、日にちが決まったらボタンひとつで出欠確認のページに切り替えられます。回答した人はそのまま名簿に入ります。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "会費を払ったかどうかを管理できますか？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "参加費を設定すると「集金チェック」が使えます。チェックを付けられるのは管理用パスワードを入れた幹事だけで、参加者は「済」の印だけ見られます。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "本当に無料ですか？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "はい、すべての機能を無料でお使いいただけます。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "会員登録やアプリのインストールは必要ですか？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "不要です。作る人も回答する人も、スマホやパソコンのブラウザで開くだけで使えます。LINEで送られてきたURLを開けば、そのまま入力できます。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "URLを知らない人に見られることはありますか？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "ページは、URLを知っている人だけが開けます。一覧や検索結果には表示されません。ただし、URLを知っている人は誰でも見られるため、住所や電話番号などの個人情報は入力しないでください。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "データはいつ消えますか？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "イベントの日にちから60日後に自動で削除されます（日にちを決めていない場合は、作成・最終編集日から60日後）。管理用パスワードを知っている人は、いつでも削除できます。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "作った人以外も編集できますか？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "イベントの内容の編集や削除には、作成時に決めた管理用パスワード（数字4桁）が必要です。出欠・日程の回答や立て替えの記録は、URLを知っている人なら誰でも入力できます。"
+            }
+          }
+        ]
+      }
+    ]
+    </script>
 </head>
-<body class="bg-[#EFECE6] min-h-screen text-[#333333] font-sans">
+<body class="bg-[#EFECE6] min-h-screen text-[#333333] font-sans" data-mode="rsvp">
     <div id="pageWrap" class="max-w-2xl mx-auto pt-10 px-4 pb-4">
         <div id="app" class="bg-white p-6 md:p-8 rounded-xl shadow-lg border border-gray-100">
             <div class="text-center text-gray-500">読み込み中...</div>
         </div>
     </div>
+
+    <!-- ========== サービスの説明（トップ・機能ごとのページのみ。イベントのページでは app.js が消す） ========== -->
+    <section id="about" class="lp" aria-labelledby="aboutTitle">
+        <nav class="lp-nav" aria-label="機能">
+            <a href="/" aria-current="page">出欠確認</a>
+            <a href="/schedule/">日程調整</a>
+            <a href="/warikan/">割り勘</a>
+        </nav>
+
+        <h2 id="aboutTitle" class="lp-h2">出欠確認から集金・割り勘まで、幹事の仕事がこれひとつで</h2>
+        <p class="lp-lead">飲み会・忘年会・同窓会・サークルなどの出欠確認を、登録不要・無料でかんたんに。イベントのページを作ってURLをLINEで送るだけで、参加・未定・欠席がみんなの入力で一覧になります。日にちがまだ決まっていなければ日程調整から、当日の会費の集金チェックや、二次会代などの割り勘の計算まで、同じページで続けて使えます。</p>
+
+        <h3 class="lp-h3">使い方</h3>
+        <ol class="lp-steps">
+            <li><span class="lp-step-num">1</span><div><b>イベントを作る</b><p>イベント名・日時・場所・参加費などを入れて「作成」。登録やログインは不要です。</p></div></li>
+            <li><span class="lp-step-num">2</span><div><b>URLをLINEで送る</b><p>「LINEで送る」ボタンで、グループやトークにそのまま共有できます。</p></div></li>
+            <li><span class="lp-step-num">3</span><div><b>みんなが入力</b><p>名前と〇△×を入れてもらうだけで、人数が自動で集計されます。</p></div></li>
+        </ol>
+
+        <h3 class="lp-h3">できること</h3>
+        <ul class="lp-features">
+            <li><b>出欠を一覧で集計</b><p>参加・未定・欠席の人数をリアルタイムで表示。男女やカテゴリー（学年・部署など）ごとの絞り込みもできます。</p></li>
+            <li><b>回答締切</b><p>締切日を過ぎると回答できなくなります。無期限にもできます。</p></li>
+            <li><b>会費の集金チェック</b><p>幹事が「集金済み」をチェックすると、集金済みの人数・金額と未集金の人がすぐわかります。</p></li>
+            <li><b>カレンダーに追加</b><p>Googleカレンダー・iPhoneのカレンダーにワンタップで予定を追加できます。</p></li>
+            <li><b>割り勘・精算</b><p>お店代を誰かが立て替えたら記録するだけ。参加者の誰が誰にいくら払えばよいかを計算します。</p></li>
+            <li><b>お店の情報</b><p>住所は地図に、お店のURL（食べログなど）はリンクになります。</p></li>
+        </ul>
+
+        <h3 class="lp-h3">こんな場面で</h3>
+        <p class="lp-tags"><span>飲み会</span><span>忘年会・新年会</span><span>歓送迎会</span><span>同窓会</span><span>サークル・部活</span><span>PTA・町内会</span><span>結婚式の二次会</span><span>オフ会</span></p>
+
+        <h3 class="lp-h3">よくある質問</h3>
+        <div class="lp-faq">
+            <details><summary>LINEのグループでも使えますか？</summary><p>はい。「LINEで送る」ボタンでグループに共有すると、メンバーはURLを開いて名前と出欠を入れるだけで回答できます。LINEのアカウントを持っていない人も、URLがあれば回答できます。</p></details>
+            <details><summary>日にちがまだ決まっていない場合は？</summary><p>「日程調整」で候補日を出して〇△×で回答してもらい、日にちが決まったらボタンひとつで出欠確認のページに切り替えられます。回答した人はそのまま名簿に入ります。</p></details>
+            <details><summary>会費を払ったかどうかを管理できますか？</summary><p>参加費を設定すると「集金チェック」が使えます。チェックを付けられるのは管理用パスワードを入れた幹事だけで、参加者は「済」の印だけ見られます。</p></details>
+            <details><summary>本当に無料ですか？</summary><p>はい、すべての機能を無料でお使いいただけます。</p></details>
+            <details><summary>会員登録やアプリのインストールは必要ですか？</summary><p>不要です。作る人も回答する人も、スマホやパソコンのブラウザで開くだけで使えます。LINEで送られてきたURLを開けば、そのまま入力できます。</p></details>
+            <details><summary>URLを知らない人に見られることはありますか？</summary><p>ページは、URLを知っている人だけが開けます。一覧や検索結果には表示されません。ただし、URLを知っている人は誰でも見られるため、住所や電話番号などの個人情報は入力しないでください。</p></details>
+            <details><summary>データはいつ消えますか？</summary><p>イベントの日にちから60日後に自動で削除されます（日にちを決めていない場合は、作成・最終編集日から60日後）。管理用パスワードを知っている人は、いつでも削除できます。</p></details>
+            <details><summary>作った人以外も編集できますか？</summary><p>イベントの内容の編集や削除には、作成時に決めた管理用パスワード（数字4桁）が必要です。出欠・日程の回答や立て替えの記録は、URLを知っている人なら誰でも入力できます。</p></details>
+        </div>
+
+        <h3 class="lp-h3">ほかの機能・ツール</h3>
+        <ul class="lp-links">
+            <li><a href="/schedule/"><b>日程調整</b><span>候補日に〇△×で回答。決まったらそのまま出欠確認へ。</span></a></li>
+            <li><a href="/warikan/"><b>割り勘</b><span>立て替えを記録すると、誰が誰にいくら払うかを自動計算。</span></a></li>
+            <li><a href="https://aspect.hrby.jp.net/" target="_blank" rel="noopener"><b>アスペクト比計算ツール</b><span>画像や動画の縦横比・解像度をかんたんに計算（HRBY Tools）</span></a></li>
+        </ul>
+    </section>
 
     <!-- ========== フッター ========== -->
     <footer class="max-w-4xl mx-auto px-4 pb-10 text-center text-xs text-stone-500">
@@ -200,6 +355,6 @@
     </dialog>
 
     <!-- JavaScriptモジュールを読み込み（中身は js/ フォルダ） -->
-    <script type="module" src="./app.js"></script>
+    <script type="module" src="/app.js"></script>
 </body>
 </html>

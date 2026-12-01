@@ -4,6 +4,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 import { db } from './firebase.js';
 import { showModal } from './ui.js';
+import { APP_ROOT } from './utils.js';
 
 // イベントの下にある回答データの種類（名簿・日程調整の回答・割り勘の記録）
 const CHILD_COLLECTIONS = ['rsvps', 'answers', 'expenses', 'payments'];
@@ -128,7 +129,7 @@ export function setupDeleteButton(button, { id, user, requirePin }) {
         try {
             await deleteEventCompletely(id, user.uid);
             await showModal('alert', '完了', 'イベントと回答データを完全に削除しました。<br>トップ画面に戻ります。');
-            window.location.assign(window.location.pathname);
+            window.location.assign(APP_ROOT);
         } catch (e) {
             console.error(e);
             await showModal('alert', 'エラー', '削除に失敗しました。');

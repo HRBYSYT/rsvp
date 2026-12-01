@@ -1,7 +1,7 @@
 // 割り勘ページ（メンバーを登録して、立て替えを記録 → 精算方法を表示）
 import { doc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 import { db } from './firebase.js';
-import { escapeHTML, formatDateDisplay, formatDateJa, RETENTION_DAYS } from './utils.js';
+import { escapeHTML, formatDateDisplay, formatDateJa, RETENTION_DAYS, APP_ROOT } from './utils.js';
 import { showModal, showManualCopy, svgEdit } from './ui.js';
 import { lineShareUrl } from './share.js';
 import { setupCopyButton, btnSm } from './pageParts.js';
@@ -52,7 +52,7 @@ export function renderWarikanPage({ appDiv, id, user, eventData, expireAt, event
                 この割り勘は <span class="font-bold">${escapeHTML(formatDateJa(expireAt))}</span> 以降に、記録も含めて自動で削除されます。<br>
                 <span class="text-stone-400">（${eventData.date ? '日にち' : '作成・最終編集日'}から${RETENTION_DAYS}日後${eventData.date ? '' : '。延ばしたいときは「編集」から保存し直してください'}）</span>
             </p>
-            <a href="${window.location.pathname}" target="_blank" rel="noopener noreferrer" class="text-xs text-stone-500 hover:text-[#7B2C3A] font-bold transition">別のイベントを新しく作る</a>
+            <a href="${APP_ROOT}" target="_blank" rel="noopener noreferrer" class="text-xs text-stone-500 hover:text-[#7B2C3A] font-bold transition">別のイベントを新しく作る</a>
             <button id="deleteEventBtn" type="button" class="text-[10px] text-stone-400 hover:text-red-500 transition">この割り勘を完全に削除する</button>
         </div>
     `;

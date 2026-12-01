@@ -94,6 +94,12 @@ iPhone の Safari は、ページ内で作った予定データを開けず、�
 npm install
 ```
 
+`index.html`・`schedule/index.html`・`warikan/index.html`・`sitemap.xml` は自動で作られるファイルです。直接編集せず、ページの共通部分（フッター・プライバシーポリシーなど）は `src/page.html`、タイトル・説明文・よくある質問は `scripts/build-pages.mjs` を編集してから作り直します（`main` に push すると自動でも作り直されます）。
+
+```bash
+npm run build:pages
+```
+
 見た目（クラス名）を変更したら CSS を作り直します。`main` に push すると GitHub Actions が自動で作り直してくれます。
 
 ```bash
@@ -114,4 +120,10 @@ python3 -m http.server 5173
 
 ```bash
 npm run test:rules
+```
+
+割り勘の計算のテスト:
+
+```bash
+npm run test:unit
 ```

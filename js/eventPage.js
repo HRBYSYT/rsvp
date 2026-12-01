@@ -4,7 +4,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 import { db } from './firebase.js';
 import {
-    escapeHTML, normalizeShopUrl, formatDateDisplay, formatDateJa, getExpireAt, isDeadlinePassed, normalizeStatus, RETENTION_DAYS,
+    escapeHTML, normalizeShopUrl, formatDateDisplay, formatDateJa, getExpireAt, isDeadlinePassed, normalizeStatus, RETENTION_DAYS, APP_ROOT,
 } from './utils.js';
 import { showModal, showManualCopy, svgEdit } from './ui.js';
 import { eventFormHTML, setupEventForm, readEventForm } from './eventForm.js';
@@ -28,7 +28,7 @@ export async function renderEventPage(appDiv, id, user) {
             appDiv.innerHTML = `
                 <div class="text-center text-[#7B2C3A] font-bold py-10">イベントが見つかりません。</div>
                 <p class="text-center text-xs text-stone-500 mb-4">URLが間違っているか、削除されたイベントです。<br>（イベントは予定日から${RETENTION_DAYS}日後に自動で削除されます）</p>
-                <div class="text-center"><a href="${window.location.pathname}" class="text-stone-500 hover:underline">トップへ戻る</a></div>`;
+                <div class="text-center"><a href="${APP_ROOT}" class="text-stone-500 hover:underline">トップへ戻る</a></div>`;
             return;
         }
         eventData = eventSnap.data();
@@ -44,7 +44,7 @@ export async function renderEventPage(appDiv, id, user) {
         appDiv.innerHTML = `
             <div class="text-center text-[#7B2C3A] font-bold py-10">このイベントは削除されました。</div>
             <p class="text-center text-xs text-stone-500 mb-4">予定日から${RETENTION_DAYS}日が経過したため、名簿も含めて自動で削除されました。</p>
-            <div class="text-center"><a href="${window.location.pathname}" class="text-stone-500 hover:underline">トップへ戻る</a></div>`;
+            <div class="text-center"><a href="${APP_ROOT}" class="text-stone-500 hover:underline">トップへ戻る</a></div>`;
         return;
     }
 
@@ -52,7 +52,7 @@ export async function renderEventPage(appDiv, id, user) {
     const { ensureAdmin, requirePin } = createAdminGate({ id, user, eventData, expireAt, isAdminDevice });
 
     // 共有用のURL（余計なパラメータを除いたもの）
-    const eventUrl = `${window.location.origin}${window.location.pathname}?id=${encodeURIComponent(id)}`;
+    const eventUrl = `${window.location.origin}${APP_ROOT}?id=${encodeURIComponent(id)}`;
 
     if (eventData.type === 'schedule') {
         renderSchedulePage({ appDiv, id, user, eventData, expireAt, eventUrl, ensureAdmin, requirePin });
@@ -144,7 +144,7 @@ export async function renderEventPage(appDiv, id, user) {
                 このイベントは <span class="font-bold">${escapeHTML(formatDateJa(expireAt))}</span> 以降に、名簿も含めて自動で削除されます。<br>
                 <span class="text-stone-400">（予定日から${RETENTION_DAYS}日後${eventData.date ? '' : '。日にち未定のため作成・最終編集日から数えています'}）</span>
             </p>
-            <a href="${window.location.pathname}" target="_blank" rel="noopener noreferrer" class="text-xs text-stone-500 hover:text-[#7B2C3A] font-bold transition">別のイベントを新しく作る</a>
+            <a href="${APP_ROOT}" target="_blank" rel="noopener noreferrer" class="text-xs text-stone-500 hover:text-[#7B2C3A] font-bold transition">別のイベントを新しく作る</a>
             <button id="deleteEventBtn" type="button" class="text-[10px] text-stone-400 hover:text-red-500 transition">このイベントを完全に削除する</button>
         </div>
     `;

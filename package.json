@@ -7,7 +7,8 @@
     "watch:css": "tailwindcss -i ./src/input.css -o ./styles.css --watch",
     "emulators": "firebase emulators:start --project demo-rsvp",
     "test:rules": "firebase emulators:exec --only firestore --project demo-rsvp \"node --test tests/rules.test.mjs\"",
-    "test:unit": "node --test tests/settle.test.mjs"
+    "test:unit": "node --test tests/settle.test.mjs",
+    "build:pages": "node scripts/build-pages.mjs"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "3.0.4",

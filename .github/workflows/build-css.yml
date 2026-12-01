@@ -1,15 +1,18 @@
-# app.js や js/ の中身を変更したら、styles.css を自動で作り直してコミットする
+# ページ（index.html・schedule/・warikan/）と styles.css を自動で作り直してコミットする
 # （GitHub の画面上で直接ファイルを編集した場合も、これで見た目が崩れない）
-name: CSSの自動ビルド
+#   - ページの共通部分は src/page.html、説明文・タイトルは scripts/build-pages.mjs
+#   - 見た目は src/input.css（Tailwind CSS）
+name: ページとCSSの自動ビルド
 
 on:
   push:
     branches: [main]
     paths:
+      - 'src/**'
+      - 'scripts/build-pages.mjs'
       - 'index.html'
       - 'app.js'
       - 'js/**'
-      - 'src/input.css'
       - 'tailwind.config.js'
   workflow_dispatch:
 
@@ -24,16 +27,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: ページを生成
+        run: node scripts/build-pages.mjs
       - name: styles.css を生成
         run: npx --yes tailwindcss@3.4.17 -i ./src/input.css -o ./styles.css --minify
       - name: 変更があればコミット
         run: |
-          if git diff --quiet -- styles.css; then
-            echo "styles.css に変更はありません"
+          FILES="styles.css index.html schedule/index.html warikan/index.html sitemap.xml"
+          git add $FILES
+          if git diff --cached --quiet; then
+            echo "変更はありません"
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add styles.css
-          git commit -m "styles.css を再生成"
+          git commit -m "ページと styles.css を再生成"
           git push

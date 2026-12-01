@@ -2,6 +2,7 @@
 import { doc, collection, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 import { db } from './firebase.js';
 import { showModal } from './ui.js';
+import { APP_ROOT } from './utils.js';
 import { eventFormHTML, setupEventForm, readEventForm } from './eventForm.js';
 import { scheduleFormHTML, setupScheduleForm, readScheduleForm } from './scheduleForm.js';
 import { warikanFormHTML, setupWarikanForm, readWarikanForm } from './warikanForm.js';
@@ -37,9 +38,10 @@ const MODES = {
 };
 
 export function renderCreateEventPage(appDiv, user) {
-    document.title = "新規イベント作成";
+    // タイトルは各ページの HTML のもの（検索結果に出る）をそのまま使う
 
-    const requested = new URLSearchParams(window.location.search).get('new');
+    // ?new=schedule のような指定、または機能ごとのページ（/schedule/ など）の body の data-mode で最初のタブを決める
+    const requested = new URLSearchParams(window.location.search).get('new') || document.body.dataset.mode;
     const initialMode = MODES[requested] ? requested : 'rsvp';
 
     appDiv.innerHTML = `
@@ -108,7 +110,7 @@ export function renderCreateEventPage(appDiv, user) {
             batch.set(doc(db, "events", eventRef.id, "private", "admin"), { pin: result.pin });
             batch.set(doc(db, "events", eventRef.id, "admins", user.uid), { pin: result.pin, createdAt: serverTimestamp() });
             await batch.commit();
-            window.location.assign(`${window.location.pathname}?id=${eventRef.id}`);
+            window.location.assign(`${APP_ROOT}?id=${eventRef.id}`);
         } catch (e) {
             console.error(e);
             await showModal('alert', 'エラー', '通信エラーが発生しました。時間をおいてもう一度お試しください。');
