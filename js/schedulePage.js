@@ -14,6 +14,12 @@ import { setupDeleteButton } from './admin.js';
 
 // 回答の値: o=〇 t=△ x=×
 const SYMBOLS = { o: svgMaru, t: svgSankaku, x: svgBatsu };
+// 表の中の記号：〇を目立たせ、△と×は薄くする（〇の多い日が一目でわかるように）
+const TABLE_SYMBOLS = {
+    o: svgMaru.replace('w-4 h-4', 'w-5 h-5 md:w-6 md:h-6'),
+    t: svgSankaku.replace('w-4 h-4', 'w-5 h-5 md:w-6 md:h-6').replace('text-amber-500', 'text-amber-500 opacity-50'),
+    x: svgBatsu.replace('w-4 h-4', 'w-5 h-5 md:w-6 md:h-6').replace('text-rose-600', 'text-stone-300'),
+};
 const TO_RSVP_STATUS = { o: '〇', t: '△', x: '×' };
 
 const ansBtnBase = "ans-btn w-10 h-9 md:w-11 flex items-center justify-center rounded-sm border-2 transition";
@@ -118,11 +124,10 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
             <h2 class="text-base md:text-lg font-bold text-stone-800 tracking-wider pl-1">回答状況</h2>
             <span id="answerCount" class="text-xs md:text-sm font-bold text-stone-500"></span>
         </div>
-        <p class="text-[10px] text-stone-400 mb-1 pl-1 leading-snug">※名前を押すと、その人の回答を修正できます。<span class="text-amber-600">★</span>は〇が一番多い日程です。人数が多いときは、名前の部分を横にスクロールできます。</p>
+        <p class="text-[10px] text-stone-400 mb-1 pl-1 leading-snug">※名前を押すと、その人の回答を修正できます。<span class="bg-emerald-50 border border-emerald-100 px-1">色付きの行</span>は〇が一番多い日程です。人数が多いときは、名前の部分を横にスクロールできます。</p>
         <div id="tableContainer" class="bg-white border border-stone-200 rounded-sm shadow-sm overflow-x-auto">
             <div class="text-center text-stone-400 text-xs py-6">読み込み中...</div>
         </div>
-        <div id="commentList" class="mt-3 space-y-1"></div>
 
         <div class="mt-4 text-center">
             <button id="decideBtn" type="button" class="text-xs font-bold text-[#7B2C3A] border border-[#7B2C3A] bg-white px-4 py-2 rounded-sm hover:bg-[#7B2C3A] hover:text-white transition">${decided ? '決定した日程を変更する（幹事用）' : '日程を決定する（幹事用）'}</button>
@@ -275,62 +280,83 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
 
         // 日程と〇△×の数は横スクロールしても固定し、名前の列だけがスクロールする
         // （left の値は、左にある固定列の幅の合計）
-        const th = "px-1 py-1.5 font-bold text-stone-500 border-b border-stone-300 bg-[#F4F1EA] whitespace-nowrap";
-        const td = "px-1 py-1.5 border-b border-stone-200 text-center";
+        const cell = "border-b border-r border-stone-200 text-center align-middle";
+        const th = `${cell} px-1 py-1.5 font-bold text-stone-600 bg-[#F4F1EA]`;
+        const td = `${cell} px-1 py-2`;
         const fixed = [
-            "sticky left-0 z-10 w-[6.75rem] min-w-[6.75rem] max-w-[6.75rem] md:w-[9rem] md:min-w-[9rem] md:max-w-[9rem] text-left pl-1.5",
-            "sticky left-[6.75rem] md:left-[9rem] z-10 w-8 min-w-[2rem] md:w-10 md:min-w-[2.5rem]",
-            "sticky left-[8.75rem] md:left-[11.5rem] z-10 w-8 min-w-[2rem] md:w-10 md:min-w-[2.5rem]",
-            "sticky left-[10.75rem] md:left-[14rem] z-10 w-8 min-w-[2rem] md:w-10 md:min-w-[2.5rem] border-r-2 border-r-stone-300",
+            "sticky left-0 z-10 w-[5.5rem] min-w-[5.5rem] max-w-[5.5rem] md:w-[7rem] md:min-w-[7rem] md:max-w-[7rem]",
+            "sticky left-[5.5rem] md:left-[7rem] z-10 w-9 min-w-[2.25rem] md:w-12 md:min-w-[3rem]",
+            "sticky left-[7.75rem] md:left-[10rem] z-10 w-9 min-w-[2.25rem] md:w-12 md:min-w-[3rem]",
+            "sticky left-[10rem] md:left-[13rem] z-10 w-9 min-w-[2.25rem] md:w-12 md:min-w-[3rem] border-r-2 border-r-stone-300",
         ];
+        // 名前の列：コメントがある人は少し広くする
+        const nameCol = (a) => (a.comment ? "min-w-[5rem] max-w-[6rem] md:min-w-[6.5rem] md:max-w-[8rem]" : "min-w-[3.5rem] max-w-[5rem] md:min-w-[4.5rem] md:max-w-[6rem]");
 
         const header = `
             <tr>
                 <th class="${th} ${fixed[0]}">日程</th>
-                <th class="${th} ${fixed[1]} text-emerald-600">〇</th>
-                <th class="${th} ${fixed[2]} text-amber-500">△</th>
-                <th class="${th} ${fixed[3]} text-rose-600">×</th>
+                <th class="${th} ${fixed[1]}">${svgMaru.replace('text-emerald-600', 'text-stone-500')}</th>
+                <th class="${th} ${fixed[2]}">${svgSankaku.replace('text-amber-500', 'text-stone-500')}</th>
+                <th class="${th} ${fixed[3]}">${svgBatsu.replace('text-rose-600', 'text-stone-500')}</th>
                 ${answers.map((a) => `
-                    <th class="${th} min-w-[3.5rem] max-w-[5.5rem] px-1.5">
-                        <button type="button" data-edit="${escapeHTML(a.id)}" class="block max-w-[5.5rem] truncate mx-auto ${open ? 'text-stone-700 underline decoration-dotted underline-offset-2 hover:text-[#7B2C3A]' : 'text-stone-700 cursor-default'}" title="${escapeHTML(displayName(a))}">${escapeHTML(displayName(a))}</button>
+                    <th class="${th} ${nameCol(a)}">
+                        <button type="button" data-edit="${escapeHTML(a.id)}" class="w-full line-clamp-2 break-all leading-snug text-[#7B2C3A] ${open ? 'hover:underline underline-offset-2' : 'cursor-default'}" title="${escapeHTML(displayName(a))}">${escapeHTML(displayName(a))}</button>
                     </th>`).join('')}
             </tr>`;
+
+        const count = (n) => `${n}<span class="text-[9px] md:text-[10px] ml-px">人</span>`;
 
         const rows = candidates.map((c, i) => {
             const s = stats[i];
             const isBest = bestO > 0 && s.o === bestO;
             const isDecided = decided && c.id === decided.id;
-            const rowBg = isDecided ? 'bg-[#F4F1EA]' : (isBest ? 'bg-amber-50' : 'bg-white');
+            const rowBg = isDecided ? 'bg-[#F4F1EA]' : (isBest ? 'bg-emerald-50' : 'bg-white');
             const [m, d] = c.date.split('-').slice(1).map((x) => parseInt(x, 10));
             return `
                 <tr>
-                    <td class="${td} ${fixed[0]} ${rowBg} font-bold text-stone-700">
-                        <div class="flex items-center gap-0.5 whitespace-nowrap">
-                            ${isBest ? '<span class="text-amber-600" aria-label="〇が一番多い">★</span>' : ''}
-                            <span>${m}/${d}(${escapeHTML(weekdayJa(c.date))})</span>
-                        </div>
-                        <div class="flex items-center gap-1 whitespace-nowrap text-[10px] md:text-xs font-normal text-stone-500 leading-tight">
-                            ${c.startTime ? `<span>${escapeHTML(c.startTime)}〜</span>` : ''}
-                            ${isDecided ? '<span class="font-bold text-white bg-[#7B2C3A] px-1 rounded-sm">決定</span>' : ''}
-                        </div>
-                        ${decideMode ? `<button type="button" data-decide="${escapeHTML(c.id)}" class="block mt-1 text-[10px] md:text-xs font-bold text-white bg-[#7B2C3A] hover:bg-[#5A1F29] px-1.5 py-0.5 rounded-sm transition whitespace-nowrap">この日に決定</button>` : ''}
+                    <td class="${td} ${fixed[0]} ${rowBg} font-bold text-stone-700 leading-tight">
+                        <div class="whitespace-nowrap">${m}/${d}(${escapeHTML(weekdayJa(c.date))})</div>
+                        ${c.startTime ? `<div class="whitespace-nowrap">${escapeHTML(c.startTime)}〜</div>` : ''}
+                        ${isDecided ? '<div class="mt-0.5"><span class="text-[10px] text-white bg-[#7B2C3A] px-1 rounded-sm">決定</span></div>' : ''}
+                        ${decideMode ? `<button type="button" data-decide="${escapeHTML(c.id)}" class="mt-1 text-[10px] md:text-xs font-bold text-white bg-[#7B2C3A] hover:bg-[#5A1F29] px-1.5 py-0.5 rounded-sm transition whitespace-nowrap">この日に決定</button>` : ''}
                     </td>
-                    <td class="${td} ${fixed[1]} ${rowBg} font-bold text-emerald-600">${s.o}</td>
-                    <td class="${td} ${fixed[2]} ${rowBg} font-bold text-amber-500">${s.t}</td>
-                    <td class="${td} ${fixed[3]} ${rowBg} font-bold text-rose-600">${s.x}</td>
+                    <td class="${td} ${fixed[1]} ${rowBg} text-stone-700 ${isBest ? 'font-bold' : ''}">${count(s.o)}</td>
+                    <td class="${td} ${fixed[2]} ${rowBg} text-stone-700">${count(s.t)}</td>
+                    <td class="${td} ${fixed[3]} ${rowBg} text-stone-700">${count(s.x)}</td>
                     ${answers.map((a) => {
                         const v = (a.answers || {})[c.id];
-                        return `<td class="${td} ${rowBg}">${SYMBOLS[v] || '<span class="text-stone-300">-</span>'}</td>`;
+                        return `<td class="${td} ${rowBg}">${TABLE_SYMBOLS[v] || '<span class="text-stone-300">-</span>'}</td>`;
                     }).join('')}
                 </tr>`;
         }).join('');
 
+        // コメントの行（長いコメントは途中まで表示し、押すと全文を表示）
+        const hasComments = answers.some((a) => a.comment);
+        const commentRow = hasComments ? `
+            <tr>
+                <td class="${td} ${fixed[0]} bg-[#F4F1EA] font-bold text-stone-600">コメント</td>
+                <td class="${td} ${fixed[1]} bg-white"></td>
+                <td class="${td} ${fixed[2]} bg-white"></td>
+                <td class="${td} ${fixed[3]} bg-white"></td>
+                ${answers.map((a) => `
+                    <td class="${td} bg-white ${nameCol(a)}">
+                        ${a.comment ? `<button type="button" data-comment="${escapeHTML(a.id)}" class="w-full text-[10px] md:text-xs text-stone-600 leading-snug line-clamp-5 break-all text-center">${escapeHTML(a.comment)}</button>` : ''}
+                    </td>`).join('')}
+            </tr>` : '';
+
         tableContainer.innerHTML = `
-            <table class="text-xs md:text-sm border-separate border-spacing-0 min-w-full [&_tbody_tr:last-child_td]:border-b-0">
+            <table class="text-xs md:text-sm border-separate border-spacing-0 min-w-full [&_tr>*:last-child]:border-r-0 [&_tbody_tr:last-child_td]:border-b-0">
                 <thead>${header}</thead>
-                <tbody>${rows}</tbody>
+                <tbody>${rows}${commentRow}</tbody>
             </table>
             ${answers.length === 0 ? '<div class="text-center text-stone-400 text-xs py-4 border-t border-stone-200">まだ回答がありません</div>' : ''}`;
+
+        tableContainer.querySelectorAll('[data-comment]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const a = answers.find((x) => x.id === btn.getAttribute('data-comment'));
+                if (a) showModal('alert', `${displayName(a)}さんのコメント`, `<div class="whitespace-pre-wrap break-words">${escapeHTML(a.comment)}</div>`);
+            });
+        });
 
         tableContainer.querySelectorAll('[data-edit]').forEach((btn) => {
             btn.addEventListener('click', () => {
@@ -344,14 +370,6 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
         tableContainer.querySelectorAll('[data-decide]').forEach((btn) => {
             btn.addEventListener('click', () => decide(btn.getAttribute('data-decide')));
         });
-
-        const withComments = answers.filter((a) => a.comment);
-        document.getElementById('commentList').innerHTML = withComments.length ? `
-            <div class="text-xs font-bold text-stone-500 pl-1">コメント</div>
-            ${withComments.map((a) => `
-                <div class="text-xs md:text-sm text-stone-700 bg-white border border-stone-200 rounded-sm px-2 py-1.5 break-words">
-                    <span class="font-bold">${escapeHTML(displayName(a))}</span><span class="text-stone-300 mx-1.5">|</span>${escapeHTML(a.comment)}
-                </div>`).join('')}` : '';
     }
 
     onSnapshot(answersRef, (snapshot) => {
