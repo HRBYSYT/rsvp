@@ -124,7 +124,7 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
             <h2 class="text-base md:text-lg font-bold text-stone-800 tracking-wider pl-1">回答状況</h2>
             <span id="answerCount" class="text-xs md:text-sm font-bold text-stone-500"></span>
         </div>
-        <p class="text-[10px] text-stone-400 mb-1 pl-1 leading-snug">※名前を押すと、その人の回答を修正できます。<span class="bg-emerald-50 border border-emerald-100 px-1">色付きの行</span>は〇が一番多い日程です。人数が多いときは、名前の部分を横にスクロールできます。</p>
+        <p class="text-[10px] text-stone-400 mb-1 pl-1 leading-snug">※名前を押すと、その人の回答を修正できます。<span class="bg-emerald-50 border border-emerald-100 px-1">色付きの日程</span>は〇が一番多い日程です。表に入りきらないときは、横にスクロールできます。</p>
         <div id="tableContainer" class="bg-white border border-stone-200 rounded-sm shadow-sm overflow-x-auto">
             <div class="text-center text-stone-400 text-xs py-6">読み込み中...</div>
         </div>
@@ -344,8 +344,57 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
                     </td>`).join('')}
             </tr>` : '';
 
+        // ---- スマホ用：縦に参加者・横に日程（名前の列は固定、日程が多いときは横にスクロール） ----
+        const mHead = `${cell} px-1 py-1.5 font-bold text-stone-600 bg-[#F4F1EA]`;
+        const mName = "sticky left-0 z-10 w-[6.5rem] min-w-[6.5rem] max-w-[6.5rem] border-r-2 border-r-stone-300";
+        const colBg = (c, i) => {
+            if (decided && c.id === decided.id) return 'bg-[#F4F1EA]';
+            return bestO > 0 && stats[i].o === bestO ? 'bg-emerald-50' : 'bg-white';
+        };
+        const mobileTable = `
+            <table class="text-xs border-separate border-spacing-0 min-w-full [&_tr>*:last-child]:border-r-0 [&_tbody_tr:last-child_td]:border-b-0">
+                <thead>
+                    <tr>
+                        <th class="${mHead} ${mName}">参加者</th>
+                        ${candidates.map((c) => {
+                            const [m, d] = c.date.split('-').slice(1).map((x) => parseInt(x, 10));
+                            const isDecided = decided && c.id === decided.id;
+                            return `
+                            <th class="${mHead} min-w-[4.5rem] font-normal leading-tight">
+                                <div class="whitespace-nowrap">${m}/${d}(${escapeHTML(weekdayJa(c.date))})</div>
+                                ${c.startTime ? `<div class="whitespace-nowrap">${escapeHTML(c.startTime)}〜</div>` : ''}
+                                ${isDecided ? '<div class="mt-0.5"><span class="text-[10px] font-bold text-white bg-[#7B2C3A] px-1 rounded-sm">決定</span></div>' : ''}
+                                ${decideMode ? `<button type="button" data-decide="${escapeHTML(c.id)}" class="mt-1 text-[10px] font-bold text-[#7B2C3A] bg-white border border-[#7B2C3A] hover:bg-[#7B2C3A] hover:text-white px-1.5 py-0.5 rounded-sm transition whitespace-nowrap">決定する</button>` : ''}
+                            </th>`;
+                        }).join('')}
+                    </tr>
+                    <tr>
+                        <th class="${mHead} ${mName} font-normal text-[10px]">集計</th>
+                        ${candidates.map((c, i) => `
+                            <th class="${cell} px-1 py-1 ${colBg(c, i)} font-normal leading-tight">
+                                <div class="font-bold text-emerald-700 whitespace-nowrap">〇${stats[i].o}</div>
+                                <div class="text-[10px] text-stone-400 whitespace-nowrap">△${stats[i].t} ×${stats[i].x}</div>
+                            </th>`).join('')}
+                    </tr>
+                </thead>
+                <tbody>
+                    ${answers.map((a) => `
+                        <tr>
+                            <td class="${td} ${mName} bg-[#F4F1EA]">
+                                <button type="button" data-edit="${escapeHTML(a.id)}" class="w-full line-clamp-2 break-all leading-snug font-bold text-[#7B2C3A] ${open ? 'hover:underline underline-offset-2' : 'cursor-default'}" title="${escapeHTML(displayName(a))}">${escapeHTML(displayName(a))}</button>
+                                ${a.comment ? `<button type="button" data-comment="${escapeHTML(a.id)}" class="w-full mt-0.5 text-[10px] text-stone-500 leading-snug line-clamp-2 break-all">${escapeHTML(a.comment)}</button>` : ''}
+                            </td>
+                            ${candidates.map((c, i) => {
+                                const v = (a.answers || {})[c.id];
+                                return `<td class="${td} ${colBg(c, i)}">${TABLE_SYMBOLS[v] || '<span class="text-stone-300">-</span>'}</td>`;
+                            }).join('')}
+                        </tr>`).join('')}
+                </tbody>
+            </table>`;
+
         tableContainer.innerHTML = `
-            <table class="text-xs md:text-sm border-separate border-spacing-0 min-w-full [&_tr>*:last-child]:border-r-0 [&_tbody_tr:last-child_td]:border-b-0">
+            <div class="md:hidden">${mobileTable}</div>
+            <table class="hidden md:table text-xs md:text-sm border-separate border-spacing-0 min-w-full [&_tr>*:last-child]:border-r-0 [&_tbody_tr:last-child_td]:border-b-0">
                 <thead>${header}</thead>
                 <tbody>${rows}${commentRow}</tbody>
             </table>
