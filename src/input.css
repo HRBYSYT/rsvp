@@ -161,3 +161,7 @@
            hover:border-[#7B2C3A] transition;
 }
 .art-index span { @apply block text-xs font-normal text-stone-500 mt-1 leading-relaxed; }
+
+/* ===== セクションの見出し（名簿・回答状況・立て替え など） ===== */
+.section-title { @apply flex items-end justify-between gap-3 border-b-2 border-[#E4DED3] pb-2 mb-3; }
+.section-title h2 { @apply text-lg md:text-xl font-bold text-[#2B2523] pl-0.5; }

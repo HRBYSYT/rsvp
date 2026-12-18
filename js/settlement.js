@@ -32,21 +32,21 @@ export function setupSettlement({ root, eventId, heading = '割り勘・精算',
     let readFixed = () => ({}); // 入力中の「負担額の指定」を読み取る（フォームを開くたびに差し替え）
 
     root.innerHTML = `
-        <div class="mb-3 border-b-2 border-stone-300 pb-2 flex items-end justify-between gap-3">
-            <h2 class="text-base md:text-lg font-bold text-stone-800 tracking-wider pl-1">${escapeHTML(heading)}</h2>
-            <span data-s="total" class="text-xs md:text-sm font-bold text-stone-500"></span>
+        <div class="section-title">
+            <h2>${escapeHTML(heading)}</h2>
+            <span data-s="total" class="text-sm font-bold text-stone-600"></span>
         </div>
         ${note ? `<p class="text-xs text-stone-500 mb-3 pl-1 leading-snug">${note}</p>` : ''}
         <div class="mb-4 text-center">
-            <button data-s="addBtn" type="button" class="bg-[#7B2C3A] text-white text-sm font-bold px-8 py-3 rounded-md shadow-md hover:bg-[#5A1F29] transition tracking-widest">＋ 立て替えを記録する</button>
+            <button data-s="addBtn" type="button" class="block w-full md:w-auto md:min-w-[20rem] mx-auto bg-[#7B2C3A] text-white text-base font-bold px-8 py-3.5 rounded-md shadow-md hover:bg-[#5A1F29] transition tracking-widest">立て替えを記録する</button>
             <p data-s="noMembers" class="hidden text-xs text-stone-500 bg-stone-100 border border-stone-200 rounded-md py-3 px-2">${emptyMembersMessage}</p>
         </div>
         <form data-s="form" autocomplete="off" onsubmit="return false;" class="hidden mb-6 bg-[#F4F1EA] p-3 md:p-4 border border-stone-200 rounded-md"></form>
 
-        <h3 class="font-bold text-stone-700 text-sm mb-2 pl-2 border-l-[3px] border-[#7B2C3A]">精算方法</h3>
+        <h3 class="font-bold text-[#2B2523] text-base mb-2 pl-2 border-l-[3px] border-[#7B2C3A]">精算方法</h3>
         <div data-s="transfers" class="mb-6"></div>
 
-        <h3 class="font-bold text-stone-700 text-sm mb-2 pl-2 border-l-[3px] border-[#7B2C3A]">立て替えの記録</h3>
+        <h3 class="font-bold text-[#2B2523] text-base mb-2 pl-2 border-l-[3px] border-[#7B2C3A]">立て替えの記録</h3>
         <div data-s="expenses" class="mb-6"></div>
 
         <details data-s="balanceBox" class="hidden bg-white border border-stone-200 rounded-md">
@@ -67,7 +67,7 @@ export function setupSettlement({ root, eventId, heading = '割り勘・精算',
         form.classList.add('hidden');
         form.innerHTML = '';
         editingId = null;
-        addBtn.textContent = '＋ 立て替えを記録する';
+        addBtn.textContent = '立て替えを記録する';
     }
 
     function openForm(expense = null) {
@@ -328,7 +328,7 @@ export function setupSettlement({ root, eventId, heading = '割り勘・精算',
                         <span class="font-bold">${escapeHTML(nameOf(t.to))}</span>
                         <div class="text-base font-bold text-[#7B2C3A]">${yen(t.amount)}</div>
                     </div>
-                    <button type="button" data-pay="${i}" class="shrink-0 text-xs font-bold text-emerald-700 border border-emerald-700 bg-white hover:bg-emerald-700 hover:text-white px-2.5 py-1.5 rounded-md transition">精算済みにする</button>
+                    <button type="button" data-pay="${i}" class="shrink-0 min-h-[40px] text-sm font-bold text-emerald-700 border border-emerald-700 bg-white hover:bg-emerald-700 hover:text-white px-3 rounded-md transition">精算済みにする</button>
                 </div>`).join('')}</div>`;
         }
         const donePayments = [...payments].sort((a, b) => tsMillis(a.createdAt) - tsMillis(b.createdAt));

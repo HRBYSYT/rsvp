@@ -24,7 +24,7 @@ const TABLE_SYMBOLS = {
 };
 const TO_RSVP_STATUS = { o: '〇', t: '△', x: '×' };
 
-const ansBtnBase = "ans-btn w-10 h-9 md:w-11 flex items-center justify-center rounded-md border-2 transition";
+const ansBtnBase = "ans-btn w-12 h-11 flex items-center justify-center rounded-md border-2 transition";
 const ansBtnOff = "border-stone-200 bg-white hover:border-stone-400";
 const ansBtnOn = "border-[#7B2C3A] bg-[#F4F1EA]";
 
@@ -113,11 +113,11 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
             <button id="toggleAnswerBtn" type="button" class="block w-full md:w-auto md:min-w-[20rem] mx-auto bg-[#7B2C3A] text-white text-base font-bold px-8 py-3.5 rounded-md shadow-md hover:bg-[#5A1F29] transition tracking-widest">日程を回答する</button>
             <p id="closedNotice" class="hidden text-sm font-bold text-stone-500 bg-stone-100 border border-stone-200 rounded-md py-3">回答は締め切られました</p>
         </div>
-        <form id="answerForm" autocomplete="off" onsubmit="return false;" class="mb-8 bg-[#F4F1EA] p-3 md:p-4 border border-stone-200 rounded-md hidden"></form>
+        <form id="answerForm" autocomplete="off" onsubmit="return false;" class="mb-8 bg-[#F4F1EA] p-4 md:p-5 border border-stone-200 rounded-lg hidden scroll-mt-4"></form>
 
-        <div class="mb-2 border-b-2 border-stone-300 pb-2 flex items-end justify-between gap-3">
-            <h2 class="text-base md:text-lg font-bold text-stone-800 tracking-wider pl-1">回答状況</h2>
-            <span id="answerCount" class="text-xs md:text-sm font-bold text-stone-500"></span>
+        <div class="section-title !mb-2">
+            <h2>回答状況</h2>
+            <span id="answerCount" class="text-sm font-bold text-stone-600"></span>
         </div>
         <p class="text-xs text-stone-500 mb-1 pl-1 leading-snug">※名前を押すと、その人の回答を修正できます。<span class="bg-emerald-50 border border-emerald-100 px-1">色付きの日程</span>は〇が一番多い日程です。表に入りきらないときは、横にスクロールできます。</p>
         <div id="tableContainer" class="bg-white border border-stone-200 rounded-md shadow-sm overflow-x-auto overscroll-x-none">
@@ -125,7 +125,7 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
         </div>
 
         <div class="mt-4 text-center">
-            <button id="decideBtn" type="button" class="text-xs font-bold text-[#7B2C3A] border border-[#7B2C3A] bg-white px-4 py-2 rounded-md hover:bg-[#7B2C3A] hover:text-white transition">${decided ? '決定した日程を変更する（幹事用）' : '日程を決定する（幹事用）'}</button>
+            <button id="decideBtn" type="button" class="min-h-[44px] text-sm font-bold text-[#7B2C3A] border border-[#7B2C3A] bg-white px-5 rounded-md hover:bg-[#7B2C3A] hover:text-white transition">${decided ? '決定した日程を変更する（幹事用）' : '日程を決定する（幹事用）'}</button>
         </div>
 
         <div class="mt-10 pt-6 border-t border-stone-200 flex flex-col items-center gap-4">

@@ -54,42 +54,45 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed,
 
         <form id="registrationForm" autocomplete="off" onsubmit="return false;" class="mb-8 bg-[#F4F1EA] p-4 md:p-5 border border-stone-200 rounded-md hidden scroll-mt-4"></form>
 
-        <div class="mb-3 border-b-2 border-stone-300 pb-2">
-            <div class="flex flex-col md:flex-row md:items-end justify-between gap-3">
-                <h2 class="text-base md:text-lg font-bold text-stone-800 tracking-wider pl-1">名簿</h2>
-                <div id="summaryArea" class="text-xs md:text-sm font-bold text-stone-600 flex flex-wrap gap-3 pl-1"></div>
-            </div>
-
-            <div class="mt-3 pt-2 border-t border-stone-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
-                <div class="flex flex-col gap-1 pl-1">
-                    <div class="flex items-center gap-3 text-xs md:text-sm text-stone-600 font-bold">
-                        <span class="text-xs text-stone-500 font-normal">表示:</span>
-                        <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" class="gender-filter accent-[#7B2C3A]" value="男" checked> 男</label>
-                        <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" class="gender-filter accent-[#7B2C3A]" value="女" checked> 女</label>
-                        <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" class="gender-filter accent-[#7B2C3A]" value="その他" checked> その他</label>
-                    </div>
-                    ${hasCategories ? `
-                    <div class="flex items-center flex-wrap gap-3 mt-1 font-bold text-xs md:text-sm text-stone-600">
-                        <span class="text-xs text-stone-500 font-normal">枠:</span>
-                        ${categories.map((c) => `
-                            <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" class="cat-filter accent-[#7B2C3A]" value="${escapeHTML(c)}" checked> ${escapeHTML(c)}</label>
-                        `).join('')}
-                        <label id="uncatFilterLabel" class="hidden flex items-center gap-1 cursor-pointer text-stone-500"><input type="checkbox" class="cat-filter accent-[#7B2C3A]" value="${UNCATEGORIZED}" checked> 未設定</label>
-                    </div>
-                    ` : ''}
-                </div>
-
-                <div class="w-full md:w-56 relative mt-1 md:mt-0">
-                    <input type="text" id="searchName" name="${randomName()}" autocomplete="off" class="w-full border border-stone-300 rounded-md p-1.5 md:p-2 text-base md:text-sm focus:outline-none focus:border-[#7B2C3A] bg-white transition pr-8" placeholder="名前で検索">
-                    <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-stone-500">${svgSearch}</div>
-                </div>
-            </div>
+        <div class="section-title">
+            <h2>名簿</h2>
+            <span id="rosterTotal" class="text-sm font-bold text-stone-600"></span>
         </div>
+        <div id="summaryArea" class="grid grid-cols-3 gap-2 mb-3"></div>
 
-        <div id="collectArea" class="hidden mb-3 p-2.5 bg-white border border-stone-200 rounded-md text-xs md:text-sm">
+        <!-- 絞り込み・検索（人数が多いときに使う。少ないうちは閉じておく） -->
+        <details id="filterBox" class="group mb-3 rounded-lg border border-stone-200 bg-white">
+            <summary class="flex items-center justify-between gap-2 cursor-pointer select-none list-none px-3 min-h-[44px] text-sm font-bold text-stone-700 [&::-webkit-details-marker]:hidden">
+                <span class="flex items-center gap-1.5">${svgSearch}絞り込み・検索<span id="filterState" class="font-normal text-[#7B2C3A]"></span></span>
+                <span class="text-[#7B2C3A] text-lg leading-none transition-transform group-open:rotate-45" aria-hidden="true">＋</span>
+            </summary>
+            <div class="px-3 pb-3 pt-1 border-t border-stone-100 space-y-3">
+                <div class="relative">
+                    <input type="text" id="searchName" name="${randomName()}" autocomplete="off" class="w-full border border-stone-300 rounded-md p-2 text-base focus:outline-none focus:border-[#7B2C3A] bg-white transition pr-9" placeholder="名前で検索">
+                    <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2.5 text-stone-500">${svgSearch}</div>
+                </div>
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-stone-700 font-bold">
+                    <span class="text-xs text-stone-500 font-normal w-full">性別</span>
+                    <label class="flex items-center gap-1.5 min-h-[32px] cursor-pointer"><input type="checkbox" class="gender-filter w-4 h-4 accent-[#7B2C3A]" value="男" checked> 男</label>
+                    <label class="flex items-center gap-1.5 min-h-[32px] cursor-pointer"><input type="checkbox" class="gender-filter w-4 h-4 accent-[#7B2C3A]" value="女" checked> 女</label>
+                    <label class="flex items-center gap-1.5 min-h-[32px] cursor-pointer"><input type="checkbox" class="gender-filter w-4 h-4 accent-[#7B2C3A]" value="その他" checked> その他・未設定</label>
+                </div>
+                ${hasCategories ? `
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-stone-700 font-bold">
+                    <span class="text-xs text-stone-500 font-normal w-full">カテゴリー</span>
+                    ${categories.map((c) => `
+                        <label class="flex items-center gap-1.5 min-h-[32px] cursor-pointer"><input type="checkbox" class="cat-filter w-4 h-4 accent-[#7B2C3A]" value="${escapeHTML(c)}" checked> ${escapeHTML(c)}</label>
+                    `).join('')}
+                    <label id="uncatFilterLabel" class="hidden flex items-center gap-1.5 min-h-[32px] cursor-pointer text-stone-600"><input type="checkbox" class="cat-filter w-4 h-4 accent-[#7B2C3A]" value="${UNCATEGORIZED}" checked> 未設定</label>
+                </div>
+                ` : ''}
+            </div>
+        </details>
+
+        <div id="collectArea" class="hidden mb-3 px-3 py-2.5 bg-white border border-stone-200 rounded-lg text-sm">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div id="collectSummary" class="font-bold text-stone-600"></div>
-                <button id="collectBtn" type="button" class="px-3 py-1.5 text-xs font-bold rounded-md border border-[#7B2C3A] text-[#7B2C3A] hover:bg-[#7B2C3A] hover:text-white transition whitespace-nowrap">集金チェック（幹事用）</button>
+                <button id="collectBtn" type="button" class="min-h-[40px] px-3.5 text-sm font-bold rounded-md border border-[#7B2C3A] text-[#7B2C3A] hover:bg-[#7B2C3A] hover:text-white transition whitespace-nowrap">集金チェック（幹事用）</button>
             </div>
             <label id="unpaidOnlyLabel" class="hidden mt-2 flex items-center gap-1.5 cursor-pointer text-stone-600 font-bold select-none w-fit">
                 <input type="checkbox" id="unpaidOnly" class="accent-[#7B2C3A]"> 参加（〇）で未集金の人だけ表示
@@ -222,7 +225,7 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed,
         regForm.classList.remove('hidden');
         updateRegButton();
         regForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        if (!data) setTimeout(() => regForm.querySelector('#regLastName').focus({ preventScroll: true }), 300);
+        if (!data) setTimeout(() => regForm.querySelector('#regLastName')?.focus({ preventScroll: true }), 300);
     }
 
     async function submitRegForm() {
@@ -664,12 +667,23 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed,
             });
         }
 
-        summaryArea.innerHTML = `
-            <span class="text-emerald-700">〇 参加 ${counts['〇']}人</span>
-            <span class="text-amber-600">△ 未定 ${counts['△']}人</span>
-            <span class="text-rose-600">× 欠席 ${counts['×']}人</span>
-            <span class="text-stone-500 font-normal ml-2">（表示中 ${visibleTotal}人）</span>
-        `;
+        // 集計は絞り込みに関係なく全員分
+        const all = { '-': 0, '〇': 0, '△': 0, '×': 0 };
+        rsvpDataList.forEach((d) => { all[normalizeStatus(d.status)]++; });
+        const stat = (label, n, color, bg) => `
+            <div class="rounded-lg ${bg} px-2 py-2 text-center">
+                <div class="text-xs font-bold ${color}">${label}</div>
+                <div class="text-2xl font-bold leading-tight ${color} tabular-nums">${n}<span class="text-xs ml-0.5">人</span></div>
+            </div>`;
+        summaryArea.innerHTML = stat('参加', all['〇'], 'text-emerald-800', 'bg-[#EAF5EE]')
+            + stat('未定', all['△'], 'text-amber-800', 'bg-[#FBF1DE]')
+            + stat('欠席', all['×'], 'text-rose-800', 'bg-[#FBEAEC]');
+        root.querySelector('#rosterTotal').textContent = `${rsvpDataList.length}人${all['-'] ? `（未回答 ${all['-']}人）` : ''}`;
+
+        // 絞り込み：10人以上になったら開ける場所を出す。絞り込み中は表示人数を出す
+        const filterBox = root.querySelector('#filterBox');
+        filterBox.classList.toggle('hidden', rsvpDataList.length < 10 && !isFiltered);
+        root.querySelector('#filterState').textContent = isFiltered ? `（${visibleTotal}人を表示中）` : '';
 
         renderCollectArea(showCollect);
     }

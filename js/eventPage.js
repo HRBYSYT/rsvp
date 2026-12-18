@@ -121,9 +121,12 @@ export async function renderEventPage(appDiv, id, user) {
 
         <!-- 割り勘・精算（二次会やお店代の立て替えなど。記録が無いうちは閉じておく） -->
         <div class="mt-10">
-            <button id="settlementToggle" type="button" class="w-full flex items-center justify-between gap-2 bg-white border border-stone-200 rounded-md px-3 py-2.5 text-sm font-bold text-stone-700 hover:border-[#7B2C3A] transition">
-                <span>割り勘・精算 <span class="text-xs font-normal text-stone-500">（お店代などを誰かが立て替えたとき）</span></span>
-                <span id="settlementToggleMark" class="text-[#7B2C3A]">＋</span>
+            <button id="settlementToggle" type="button" class="w-full flex items-center justify-between gap-3 bg-white border border-stone-200 rounded-lg px-4 py-3 min-h-[56px] text-left hover:border-[#7B2C3A] transition">
+                <span>
+                    <span class="block font-bold text-[#2B2523]">割り勘・精算</span>
+                    <span class="block text-xs text-stone-600 mt-0.5">お店代などを誰かが立て替えたときに</span>
+                </span>
+                <span id="settlementToggleMark" class="shrink-0 text-[#7B2C3A] text-lg leading-none" aria-hidden="true">＋</span>
             </button>
             <div id="settlementRoot" class="hidden mt-4"></div>
         </div>
