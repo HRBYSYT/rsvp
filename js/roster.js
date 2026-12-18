@@ -46,44 +46,13 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed,
     let isDragging = false;
 
     root.innerHTML = `
-        <div id="regArea" class="mb-5 text-center">
-            <button id="toggleRegBtn" type="button" class="bg-[#7B2C3A] text-white text-sm font-bold px-8 py-3 rounded-sm shadow-md hover:bg-[#5A1F29] transition tracking-widest">＋ 新規名簿登録</button>
-            <p id="closedNotice" class="hidden text-sm font-bold text-stone-500 bg-stone-100 border border-stone-200 rounded-sm py-3">回答は締め切られました</p>
+        <div id="regArea" class="mb-6">
+            <div id="myAnswers" class="hidden mb-3"></div>
+            <button id="toggleRegBtn" type="button" class="block w-full md:w-auto md:min-w-[20rem] mx-auto bg-[#7B2C3A] text-white text-base font-bold px-8 py-3.5 rounded-sm shadow-md hover:bg-[#5A1F29] transition tracking-widest">出欠を回答する</button>
+            <p id="closedNotice" class="hidden text-center text-sm font-bold text-stone-600 bg-stone-100 border border-stone-200 rounded-sm py-3">回答は締め切られました</p>
         </div>
 
-        <form id="registrationForm" autocomplete="off" onsubmit="return false;" class="mb-8 bg-[#F4F1EA] p-4 border border-stone-200 rounded-sm hidden">
-            <div class="space-y-3 text-sm max-w-xl mx-auto">
-                <div class="grid grid-cols-2 gap-3">
-                    <input type="text" id="regLastName" name="${randomName()}" autocomplete="new-password" maxlength="100" class="w-full border border-stone-300 p-2 text-base focus:outline-none focus:border-[#7B2C3A] bg-white" placeholder="姓">
-                    <input type="text" id="regFirstName" name="${randomName()}" autocomplete="new-password" maxlength="100" class="w-full border border-stone-300 p-2 text-base focus:outline-none focus:border-[#7B2C3A] bg-white" placeholder="名">
-                </div>
-
-                <div class="bg-white p-2 border border-stone-200 flex justify-center gap-4">
-                    <label class="flex items-center gap-1 cursor-pointer text-stone-700 font-bold"><input type="radio" name="regGender" value="男" checked class="accent-[#7B2C3A]"> 男</label>
-                    <label class="flex items-center gap-1 cursor-pointer text-stone-700 font-bold"><input type="radio" name="regGender" value="女" class="accent-[#7B2C3A]"> 女</label>
-                    <label class="flex items-center gap-1 cursor-pointer text-stone-700 font-bold"><input type="radio" name="regGender" value="その他" class="accent-[#7B2C3A]"> その他</label>
-                </div>
-
-                ${hasCategories ? `
-                <div class="mt-3 pt-3 border-t border-stone-200">
-                    <label class="block text-xs font-bold text-stone-500 mb-1">カテゴリーを選択</label>
-                    <select id="regCategory" class="w-full border border-stone-300 p-2 text-base focus:outline-none focus:border-[#7B2C3A] bg-white rounded-sm">
-                        ${categories.map((c, i) => `<option value="${escapeHTML(c)}" ${i === 0 ? 'selected' : ''}>${escapeHTML(c)}</option>`).join('')}
-                    </select>
-                </div>
-                ` : ''}
-
-                <div class="bg-white p-2 border border-stone-200 flex justify-center gap-3 text-sm">
-                    <label class="flex items-center gap-1 cursor-pointer text-stone-700 font-bold"><input type="radio" name="regStatus" value="-" checked class="accent-[#7B2C3A]"> ${svgDash}</label>
-                    <label class="flex items-center gap-1 cursor-pointer text-stone-700 font-bold"><input type="radio" name="regStatus" value="〇" class="accent-[#7B2C3A]"> ${svgMaru}</label>
-                    <label class="flex items-center gap-1 cursor-pointer text-stone-700 font-bold"><input type="radio" name="regStatus" value="△" class="accent-[#7B2C3A]"> ${svgSankaku}</label>
-                    <label class="flex items-center gap-1 cursor-pointer text-stone-700 font-bold"><input type="radio" name="regStatus" value="×" class="accent-[#7B2C3A]"> ${svgBatsu}</label>
-                </div>
-
-                <input type="text" id="regGuestComment" name="${randomName()}" autocomplete="new-password" maxlength="1000" class="w-full border border-stone-300 p-2 text-base focus:outline-none focus:border-[#7B2C3A] bg-white" placeholder="コメント・備考">
-                <button id="submitBtn" type="button" class="w-full bg-[#7B2C3A] text-white font-bold py-2.5 rounded-sm hover:bg-[#5A1F29] transition shadow-sm disabled:opacity-60">リストに追加する</button>
-            </div>
-        </form>
+        <form id="registrationForm" autocomplete="off" onsubmit="return false;" class="mb-8 bg-[#F4F1EA] p-4 md:p-5 border border-stone-200 rounded-sm hidden scroll-mt-4"></form>
 
         <div class="mb-3 border-b-2 border-stone-300 pb-2">
             <div class="flex flex-col md:flex-row md:items-end justify-between gap-3">
@@ -127,7 +96,7 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed,
             </label>
         </div>
 
-        <p id="editNotice" class="text-[10px] text-stone-400 mb-1 pl-1 leading-snug"></p>
+        <p id="editNotice" class="text-xs text-stone-500 mb-1.5 pl-1 leading-snug"></p>
 
         <form id="rsvpListForm" autocomplete="off" onsubmit="return false;" class="bg-white rounded-sm shadow-sm border border-stone-200 overflow-hidden">
             <div id="rsvpListContainer" class="w-full"><div class="text-center text-stone-400 text-xs py-6">読み込み中...</div></div>
@@ -138,56 +107,217 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed,
     const summaryArea = root.querySelector('#summaryArea');
     const regForm = root.querySelector('#registrationForm');
     const toggleRegBtn = root.querySelector('#toggleRegBtn');
-    const submitBtn = root.querySelector('#submitBtn');
+    const myAnswersEl = root.querySelector('#myAnswers');
 
     const canAnswer = () => getAdminMode() || !isClosed();
     const effectiveCategory = (data) => (hasCategories && categories.includes(data.category) ? data.category : UNCATEGORIZED);
 
     // ------------------------------------------
-    // 新規登録
+    // この端末で回答した人（「あなたの回答」として表示する）
+    // ログインが無いので、回答した端末のブラウザに名簿のIDを覚えておく
     // ------------------------------------------
+    const mineKey = `rsvp-mine-${eventId}`;
+    const loadMine = () => {
+        try { return new Set(JSON.parse(localStorage.getItem(mineKey) || '[]')); } catch (e) { return new Set(); }
+    };
+    let mine = loadMine();
+    const rememberMine = (id) => {
+        mine.add(id);
+        try { localStorage.setItem(mineKey, JSON.stringify([...mine])); } catch (e) { /* 保存できなくても回答はできる */ }
+    };
+    const fullName = (d) => `${d.lastName || ''} ${d.firstName || ''}`.trim() || '（名前なし）';
+
+    // ------------------------------------------
+    // 回答フォーム（新規・変更で共通）
+    // ------------------------------------------
+    const STATUS_CHOICES = [
+        { value: '〇', label: '参加', icon: svgMaru },
+        { value: '△', label: '未定', icon: svgSankaku },
+        { value: '×', label: '欠席', icon: svgBatsu },
+    ];
+    const GENDER_CHOICES = ['男', '女', 'その他'];
+    const bigIcon = (svg) => svg.replace('w-4 h-4', 'w-6 h-6');
+    const choiceBase = "border-2 rounded-sm transition select-none";
+    const choiceOff = "border-stone-200 bg-white text-stone-600 hover:border-stone-400";
+    const choiceOn = "border-[#7B2C3A] bg-[#FBF3F0] text-[#7B2C3A]";
+    let editingId = null;
+
     function closeRegForm() {
         regForm.classList.add('hidden');
-        toggleRegBtn.textContent = "＋ 新規名簿登録";
+        regForm.innerHTML = '';
+        editingId = null;
+        updateRegButton();
     }
 
-    toggleRegBtn.addEventListener('click', () => {
-        const willOpen = regForm.classList.contains('hidden');
-        regForm.classList.toggle('hidden', !willOpen);
-        toggleRegBtn.textContent = willOpen ? "－ 閉じる" : "＋ 新規名簿登録";
-    });
+    function openRegForm(data = null) {
+        editingId = data ? data.id : null;
+        const status = data ? normalizeStatus(data.status) : '';
+        const gender = data && GENDER_CHOICES.includes(data.gender) ? data.gender : '';
+        const label = "block text-sm font-bold text-stone-700 mb-1.5";
+        const opt = '<span class="text-xs font-normal text-stone-500 ml-1">任意</span>';
+        regForm.innerHTML = `
+            <div class="space-y-5 max-w-xl mx-auto">
+                <p class="text-base font-bold text-[#7B2C3A]">${data ? `${escapeHTML(fullName(data))} さんの回答を変更` : '出欠を回答する'}</p>
+                <div>
+                    <span class="${label}">お名前 <span class="text-[#7B2C3A]">*</span></span>
+                    <div class="grid grid-cols-2 gap-3">
+                        <input type="text" id="regLastName" name="${randomName()}" autocomplete="new-password" maxlength="100" class="w-full border border-stone-300 rounded-sm p-2.5 text-base focus:outline-none focus:border-[#7B2C3A] bg-white" placeholder="姓" value="${escapeHTML(data ? data.lastName || '' : '')}">
+                        <input type="text" id="regFirstName" name="${randomName()}" autocomplete="new-password" maxlength="100" class="w-full border border-stone-300 rounded-sm p-2.5 text-base focus:outline-none focus:border-[#7B2C3A] bg-white" placeholder="名" value="${escapeHTML(data ? data.firstName || '' : '')}">
+                    </div>
+                </div>
+                <div>
+                    <span class="${label}">出欠 <span class="text-[#7B2C3A]">*</span></span>
+                    <div class="grid grid-cols-3 gap-2" role="radiogroup" aria-label="出欠">
+                        ${STATUS_CHOICES.map((c) => `
+                            <button type="button" role="radio" aria-checked="${status === c.value}" data-status="${c.value}" class="reg-status ${choiceBase} ${status === c.value ? choiceOn : choiceOff} h-16 flex flex-col items-center justify-center gap-1">
+                                ${bigIcon(c.icon)}<span class="text-sm font-bold">${c.label}</span>
+                            </button>`).join('')}
+                    </div>
+                </div>
+                <div>
+                    <span class="${label}">性別${opt}</span>
+                    <div class="flex gap-2" role="radiogroup" aria-label="性別">
+                        ${GENDER_CHOICES.map((g) => `
+                            <button type="button" role="radio" aria-checked="${gender === g}" data-gender="${g}" class="reg-gender ${choiceBase} ${gender === g ? choiceOn : choiceOff} min-h-[44px] px-4 text-sm font-bold">${g}</button>`).join('')}
+                    </div>
+                </div>
+                ${hasCategories ? `
+                <div>
+                    <label for="regCategory" class="${label}">カテゴリー</label>
+                    <select id="regCategory" class="w-full border border-stone-300 p-2.5 text-base focus:outline-none focus:border-[#7B2C3A] bg-white rounded-sm">
+                        ${categories.map((c, i) => `<option value="${escapeHTML(c)}" ${(data ? effectiveCategory(data) === c : i === 0) ? 'selected' : ''}>${escapeHTML(c)}</option>`).join('')}
+                    </select>
+                </div>` : ''}
+                <div>
+                    <label for="regGuestComment" class="${label}">コメント${opt}</label>
+                    <input type="text" id="regGuestComment" name="${randomName()}" autocomplete="new-password" maxlength="1000" class="w-full border border-stone-300 rounded-sm p-2.5 text-base focus:outline-none focus:border-[#7B2C3A] bg-white" placeholder="例：30分ほど遅れます" value="${escapeHTML(data ? data.comment || '' : '')}">
+                </div>
+                <div class="flex gap-2">
+                    <button id="submitBtn" type="button" class="flex-1 bg-[#7B2C3A] text-white text-base font-bold py-3 rounded-sm hover:bg-[#5A1F29] transition shadow-sm disabled:opacity-60">${data ? '変更を保存する' : '回答する'}</button>
+                    <button id="cancelRegBtn" type="button" class="bg-stone-200 px-5 py-3 rounded-sm font-bold text-stone-700 hover:bg-stone-300 transition">閉じる</button>
+                </div>
+            </div>`;
+        regForm.dataset.status = status;
+        regForm.dataset.gender = gender;
 
-    submitBtn.addEventListener('click', async () => {
-        const lastName = root.querySelector('#regLastName').value.trim();
-        const firstName = root.querySelector('#regFirstName').value.trim();
-        if (!lastName && !firstName) return showModal('alert', '入力エラー', '姓名のどちらかは入力してください。');
-
-        const catEl = root.querySelector('#regCategory');
-        const maxOrder = rsvpDataList.reduce((m, r) => (typeof r.order === 'number' && r.order > m ? r.order : m), -1);
-
-        submitBtn.textContent = "追加中...";
-        submitBtn.disabled = true;
-        try {
-            await addDoc(rsvpsRef, {
-                lastName,
-                firstName,
-                gender: root.querySelector('input[name="regGender"]:checked')?.value || 'その他',
-                category: catEl ? catEl.value : '',
-                status: root.querySelector('input[name="regStatus"]:checked').value,
-                comment: root.querySelector('#regGuestComment').value.trim(),
-                order: maxOrder + 1,
-                createdAt: serverTimestamp(),
+        // 〇△× と性別：もう一度押すと選択を外す
+        const bindChoices = (selector, attr, key) => {
+            regForm.querySelectorAll(selector).forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const v = btn.getAttribute(attr);
+                    regForm.dataset[key] = regForm.dataset[key] === v ? '' : v;
+                    regForm.querySelectorAll(selector).forEach((b) => {
+                        const on = b.getAttribute(attr) === regForm.dataset[key];
+                        b.setAttribute('aria-checked', String(on));
+                        b.className = b.className.replace(on ? choiceOff : choiceOn, on ? choiceOn : choiceOff);
+                    });
+                });
             });
-            regForm.reset();
+        };
+        bindChoices('.reg-status', 'data-status', 'status');
+        bindChoices('.reg-gender', 'data-gender', 'gender');
+
+        regForm.querySelector('#cancelRegBtn').addEventListener('click', closeRegForm);
+        regForm.querySelector('#submitBtn').addEventListener('click', submitRegForm);
+        regForm.classList.remove('hidden');
+        updateRegButton();
+        regForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (!data) setTimeout(() => regForm.querySelector('#regLastName').focus({ preventScroll: true }), 300);
+    }
+
+    async function submitRegForm() {
+        const lastName = regForm.querySelector('#regLastName').value.trim();
+        const firstName = regForm.querySelector('#regFirstName').value.trim();
+        if (!lastName && !firstName) return showModal('alert', '入力エラー', '姓名のどちらかは入力してください。');
+        // 幹事がまとめて名前だけ追加する場合（管理者モード）は、出欠が未選択でもよい
+        const status = regForm.dataset.status || (getAdminMode() ? '-' : '');
+        if (!status) return showModal('alert', '入力エラー', '「参加」「未定」「欠席」のどれかを選んでください。');
+
+        const catEl = regForm.querySelector('#regCategory');
+        const values = {
+            lastName,
+            firstName,
+            gender: regForm.dataset.gender || '',
+            category: catEl ? catEl.value : '',
+            status,
+            comment: regForm.querySelector('#regGuestComment').value.trim(),
+        };
+
+        const btn = regForm.querySelector('#submitBtn');
+        const original = btn.textContent;
+        btn.textContent = "保存中...";
+        btn.disabled = true;
+        try {
+            if (editingId) {
+                await updateDoc(doc(rsvpsRef, editingId), values);
+            } else {
+                const maxOrder = rsvpDataList.reduce((m, r) => (typeof r.order === 'number' && r.order > m ? r.order : m), -1);
+                const ref = await addDoc(rsvpsRef, { ...values, order: maxOrder + 1, createdAt: serverTimestamp() });
+                rememberMine(ref.id);
+            }
             closeRegForm();
+            render();
+            root.querySelector('#regArea').scrollIntoView({ behavior: 'smooth', block: 'start' });
         } catch (e) {
             console.error(e);
             await showModal('alert', 'エラー', writeErrorMessage(e, isClosed()));
-        } finally {
-            submitBtn.textContent = "リストに追加する";
-            submitBtn.disabled = false;
+            btn.textContent = original;
+            btn.disabled = false;
         }
+    }
+
+    // 回答ボタンの表示（回答済みなら「ほかの人を追加」に）
+    function updateRegButton() {
+        const formOpen = !regForm.classList.contains('hidden');
+        const hasMine = rsvpDataList.some((d) => mine.has(d.id));
+        toggleRegBtn.textContent = formOpen && !editingId ? '－ 閉じる' : (hasMine ? '＋ ほかの人の出欠を追加' : '出欠を回答する');
+        toggleRegBtn.classList.toggle('bg-[#7B2C3A]', !hasMine);
+        toggleRegBtn.classList.toggle('text-white', !hasMine);
+        toggleRegBtn.classList.toggle('bg-white', hasMine);
+        toggleRegBtn.classList.toggle('text-[#7B2C3A]', hasMine);
+        toggleRegBtn.classList.toggle('border-2', hasMine);
+        toggleRegBtn.classList.toggle('border-[#7B2C3A]', hasMine);
+        toggleRegBtn.classList.toggle('hover:bg-[#5A1F29]', !hasMine);
+        toggleRegBtn.classList.toggle('hover:bg-[#FBF3F0]', hasMine);
+    }
+
+    toggleRegBtn.addEventListener('click', () => {
+        if (regForm.classList.contains('hidden') || editingId) openRegForm();
+        else closeRegForm();
     });
+
+    // 「あなたの回答」
+    function renderMyAnswers(editable) {
+        const list = rsvpDataList.filter((d) => mine.has(d.id));
+        myAnswersEl.classList.toggle('hidden', list.length === 0);
+        if (list.length === 0) return;
+        const labelOf = { '〇': '参加', '△': '未定', '×': '欠席', '-': '未回答' };
+        const iconOf = { '〇': svgMaru, '△': svgSankaku, '×': svgBatsu, '-': svgDash };
+        myAnswersEl.innerHTML = `
+            <div class="bg-white border-2 border-[#7B2C3A] rounded-sm px-3 py-2.5">
+                <p class="text-xs font-bold text-[#7B2C3A] tracking-wider mb-1">あなたの回答</p>
+                <div class="divide-y divide-stone-100">
+                ${list.map((d) => {
+                    const st = normalizeStatus(d.status);
+                    return `
+                    <div class="flex items-center justify-between gap-3 py-1.5">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5 font-bold text-stone-800">
+                                ${bigIcon(iconOf[st]).replace('w-6 h-6', 'w-5 h-5')}<span>${labelOf[st]}</span>
+                                <span class="text-stone-500 font-normal text-sm truncate">${escapeHTML(fullName(d))}</span>
+                            </div>
+                            ${d.comment ? `<p class="text-xs text-stone-600 mt-0.5 break-words">${escapeHTML(d.comment)}</p>` : ''}
+                        </div>
+                        ${editable ? `<button type="button" data-edit-mine="${d.id}" class="shrink-0 min-h-[44px] px-4 text-sm font-bold text-[#7B2C3A] border border-[#7B2C3A] rounded-sm hover:bg-[#7B2C3A] hover:text-white transition">変更する</button>` : ''}
+                    </div>`;
+                }).join('')}
+                </div>
+            </div>`;
+        myAnswersEl.querySelectorAll('[data-edit-mine]').forEach((b) => b.addEventListener('click', () => {
+            const d = rsvpDataList.find((x) => x.id === b.getAttribute('data-edit-mine'));
+            if (d) openRegForm(d);
+        }));
+    }
 
     // ------------------------------------------
     // 一覧上での編集（出欠・コメント・管理者による名前などの変更）
@@ -279,18 +409,20 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed,
         const adminMode = getAdminMode();
         const editable = canAnswer();
 
-        // 登録ボタン／締切表示
+        // 回答ボタン／締切表示／あなたの回答
         toggleRegBtn.classList.toggle('hidden', !editable);
         root.querySelector('#closedNotice').classList.toggle('hidden', editable);
-        if (!editable) closeRegForm();
+        if (!editable && !regForm.classList.contains('hidden')) closeRegForm();
+        updateRegButton();
+        renderMyAnswers(editable);
 
         root.querySelector('#editNotice').innerHTML = collectMode
             ? "【集金チェック中】「集金」欄のチェックを付け外しすると、すぐに保存されます。"
             : adminMode
             ? "【管理者モード】名前・性別・カテゴリーの編集や、左端のアイコンをドラッグして並び替えができます。（※絞り込み中は並び替えできません）"
             : editable
-                ? "※自分の行の「出欠」や「コメント」はクリックして編集できます。<br>枠からはみ出る部分は横にスクロールして読めます。"
-                : "※回答は締め切られました。変更が必要な場合は幹事に連絡してください。";
+                ? "名前を押すと、その人の回答を変更できます。"
+                : "回答は締め切られました。変更が必要な場合は幹事に連絡してください。";
 
         const activeGenders = Array.from(root.querySelectorAll('.gender-filter')).filter((cb) => cb.checked).map((cb) => cb.value);
 
@@ -379,7 +511,16 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed,
             const row = document.createElement('div');
             row.setAttribute('data-id', data.id);
             row.setAttribute('data-category', cat);
-            row.className = "rsvp-row flex items-stretch w-full bg-white hover:bg-stone-50 transition flex-nowrap";
+            const isMine = mine.has(data.id);
+            const tapToEdit = editable && !adminMode && !collectMode;
+            row.className = `rsvp-row flex items-stretch w-full min-h-[44px] ${isMine ? 'bg-[#FBF3F0]' : 'bg-white'} ${tapToEdit ? 'cursor-pointer hover:bg-stone-50' : ''} transition flex-nowrap`;
+            if (tapToEdit) {
+                row.setAttribute('role', 'button');
+                row.setAttribute('tabindex', '0');
+                row.setAttribute('aria-label', `${fullName(data)} さんの回答を変更`);
+                row.addEventListener('click', () => openRegForm(data));
+                row.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') openRegForm(data); });
+            }
 
             // カテゴリの区切り目は太線にする
             const catBorderTop = (isFirstOfCategory && visibleTotal > 1) ? 'border-t-[3px] border-stone-300' : 'border-t-0';
@@ -429,20 +570,24 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed,
                     </div>
                 `;
             } else {
-                const fullName = `${escapeHTML(data.lastName || '')} ${escapeHTML(data.firstName || '')}`.trim();
                 nameHtml = `
-                    <div class="${nameWidth} ${cellBorderTop} border-r border-stone-200 shrink-0 px-1 min-w-0 flex justify-between items-center gap-1">
-                        <span class="font-bold text-stone-800 truncate text-[11px] md:text-sm">${fullName}</span>
-                        ${data.gender ? `<span class="text-[9px] md:text-[10px] text-stone-400 shrink-0 ml-1">(${escapeHTML(gender)})</span>` : ''}
+                    <div class="${nameWidth} ${cellBorderTop} border-r border-stone-200 shrink-0 px-1.5 min-w-0 flex justify-between items-center gap-1">
+                        <span class="min-w-0 flex items-center gap-1">
+                            ${isMine ? '<span class="shrink-0 text-[10px] font-bold text-white bg-[#7B2C3A] px-1 rounded-sm">あなた</span>' : ''}
+                            <span class="font-bold text-stone-800 truncate text-xs md:text-sm">${escapeHTML(fullName(data))}</span>
+                        </span>
+                        ${data.gender ? `<span class="text-[10px] md:text-xs text-stone-500 shrink-0">(${escapeHTML(gender)})</span>` : ''}
                     </div>
                 `;
             }
 
-            // --- 出欠列 ---
-            const disabledAttr = editable ? '' : 'disabled';
-            const statusHtml = `
+            // --- 出欠列（管理者モードは選択欄、それ以外は記号の表示） ---
+            const statusIcon = { '〇': svgMaru, '△': svgSankaku, '×': svgBatsu, '-': svgDash }[status];
+            const statusHtml = !adminMode ? `
+                <div class="${statusWidth} ${cellBorderTop} border-r border-stone-200 shrink-0 flex justify-center items-center" aria-label="${{ '〇': '参加', '△': '未定', '×': '欠席', '-': '未回答' }[status]}">${bigIcon(statusIcon).replace('w-6 h-6', 'w-5 h-5')}</div>
+            ` : `
                 <div class="${statusWidth} ${cellBorderTop} border-r border-stone-200 shrink-0 px-1 flex justify-center items-center min-w-0">
-                    <select name="${randomName()}" ${disabledAttr} class="status-dropdown appearance-none w-full bg-transparent hover:bg-stone-100 focus:outline-none text-[13px] md:text-sm font-bold text-stone-800 cursor-pointer center-select transition disabled:cursor-default disabled:hover:bg-transparent disabled:opacity-100" data-id="${data.id}">
+                    <select name="${randomName()}" class="status-dropdown appearance-none w-full bg-transparent hover:bg-stone-100 focus:outline-none text-[13px] md:text-sm font-bold text-stone-800 cursor-pointer center-select transition disabled:cursor-default disabled:hover:bg-transparent disabled:opacity-100" data-id="${data.id}">
                         <option value="-" ${status === '-' ? 'selected' : ''}>-</option>
                         <option value="〇" ${status === '〇' ? 'selected' : ''}>〇</option>
                         <option value="△" ${status === '△' ? 'selected' : ''}>△</option>
@@ -457,7 +602,7 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed,
                 let inner = '';
                 if (canCheckPaid) {
                     // 集金チェック中は、マス全体を押してもチェックできるようにする
-                    inner = `<label class="${collectMode ? 'w-full self-stretch py-1.5' : ''} flex justify-center items-center gap-2 cursor-pointer select-none">
+                    inner = `<label onclick="event.stopPropagation()" class="${collectMode ? 'w-full self-stretch py-1.5' : ''} flex justify-center items-center gap-2 cursor-pointer select-none">
                         <input type="checkbox" name="${randomName()}" class="paid-checkbox w-5 h-5 accent-emerald-600 cursor-pointer" data-id="${data.id}" ${data.paid ? 'checked' : ''} aria-label="集金済み">
                         ${collectMode ? `<span class="text-[11px] md:text-sm font-bold ${data.paid ? 'text-emerald-700' : 'text-stone-400'}">${data.paid ? '集金済み' : '未集金'}</span>` : ''}
                     </label>`;
@@ -469,18 +614,22 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed,
                 paidHtml = `<div class="${paidWidth} ${cellBorderTop} shrink-0 flex justify-center items-center">${inner}</div>`;
             }
 
-            // --- コメント列 ---
+            // --- コメント列（管理者モードは入力欄、それ以外は文字の表示） ---
             const commentLen = (data.comment || '').length;
+            const commentText = `
+                <div class="${commentWidth} ${cellBorderTop} px-2 py-1.5 flex items-center min-w-0">
+                    <span class="text-stone-700 text-xs md:text-sm leading-snug break-words line-clamp-2" title="${escapeHTML(data.comment || '')}">${escapeHTML(data.comment || '')}</span>
+                </div>`;
             const minW = commentLen > 8 ? `min-width: ${commentLen * 1.2}em;` : 'min-width: 100%;';
             const commentHtml = `
                 <div class="${commentWidth} ${cellBorderTop} px-1 overflow-x-auto hide-scrollbar flex items-center">
                     <div class="w-max min-w-full">
-                        <input type="text" name="${randomName()}" ${disabledAttr} maxlength="1000" class="comment-input w-full bg-transparent border-b border-transparent hover:border-stone-300 focus:border-[#7B2C3A] focus:bg-white focus:outline-none text-stone-600 text-[11px] md:text-sm py-1.5 px-1 transition disabled:hover:border-transparent" style="${minW}" data-id="${data.id}" value="${escapeHTML(data.comment || '')}" placeholder="${editable ? 'コメントを追加' : ''}">
+                        <input type="text" name="${randomName()}" maxlength="1000" class="comment-input w-full bg-transparent border-b border-transparent hover:border-stone-300 focus:border-[#7B2C3A] focus:bg-white focus:outline-none text-stone-600 text-[11px] md:text-sm py-1.5 px-1 transition disabled:hover:border-transparent" style="${minW}" data-id="${data.id}" value="${escapeHTML(data.comment || '')}" placeholder="コメント">
                     </div>
                 </div>
             `;
 
-            row.innerHTML = dragCellHtml + catCellHtml + nameHtml + statusHtml + paidHtml + (collectMode ? '' : commentHtml);
+            row.innerHTML = dragCellHtml + catCellHtml + nameHtml + statusHtml + paidHtml + (collectMode ? '' : (adminMode ? commentHtml : commentText));
             bodyDiv.appendChild(row);
         });
 

@@ -73,8 +73,10 @@ export async function renderEventPage(appDiv, id, user) {
     // 表示用の文字列
     // ------------------------------------------
     const dateStr = formatDateDisplay(eventData.date);
-    const timeStr = (eventData.startTime || eventData.endTime)
-        ? `${eventData.startTime || '未定'} 〜 ${eventData.endTime || '未定'}` : '';
+    // 終了時間が無いときは「19:00〜」とだけ出す（「〜 未定」と出さない）
+    const timeStr = eventData.startTime
+        ? `${eventData.startTime}〜${eventData.endTime || ''}`
+        : (eventData.endTime ? `〜${eventData.endTime}` : '');
 
     const addressHTML = eventData.address
         ? `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(eventData.address)}" target="_blank" rel="noopener noreferrer" class="text-blue-600 underline hover:text-blue-800 transition">${escapeHTML(eventData.address)}</a>`
