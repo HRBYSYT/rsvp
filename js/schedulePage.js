@@ -112,6 +112,7 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
         <form id="eventEditArea" autocomplete="off" onsubmit="return false;" class="mb-8 hidden bg-[#F4F1EA] p-3 md:p-5 border border-stone-200 rounded-md w-full overflow-hidden"></form>
 
         <div id="answerArea" class="mb-5 text-center">
+            <div id="myAnswers" class="hidden mb-3 text-left"></div>
             <button id="toggleAnswerBtn" type="button" class="block w-full md:w-auto md:min-w-[20rem] mx-auto bg-[#7B2C3A] text-white text-base font-bold px-8 py-3.5 rounded-md shadow-md hover:bg-[#5A1F29] transition tracking-widest">日程を回答する</button>
             <p id="closedNotice" class="hidden text-sm font-bold text-stone-500 bg-stone-100 border border-stone-200 rounded-md py-3">回答は締め切られました</p>
         </div>
@@ -121,7 +122,7 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
             <h2>回答状況</h2>
             <span id="answerCount" class="text-sm font-bold text-stone-600"></span>
         </div>
-        <p class="text-xs text-stone-500 mb-1 pl-1 leading-snug">※名前を押すと、その人の回答を修正できます。<span class="bg-emerald-50 border border-emerald-100 px-1">色付きの日程</span>は〇が一番多い日程です。表に入りきらないときは、横にスクロールできます。</p>
+        <p class="text-xs text-stone-500 mb-1 pl-1 leading-snug">名前を押すと、その人の回答を変更できます。<span class="bg-emerald-50 border border-emerald-100 px-1">色付きの日程</span>は〇が一番多い日程です。表に入りきらないときは、横にスクロールできます。</p>
         <div id="tableContainer" class="bg-white border border-stone-200 rounded-md shadow-sm overflow-x-auto overscroll-x-none">
             <div class="text-center text-stone-500 text-xs py-6">読み込み中...</div>
         </div>
@@ -149,21 +150,89 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
     const tableContainer = document.getElementById('tableContainer');
 
     // ------------------------------------------
+    // この端末で回答した人（「あなたの回答」として表示する）
+    // ------------------------------------------
+    const mineKey = `schedule-mine-${id}`;
+    let mine = (() => { try { return new Set(JSON.parse(localStorage.getItem(mineKey) || '[]')); } catch (e) { return new Set(); } })();
+    const rememberMine = (answerId) => {
+        mine.add(answerId);
+        try { localStorage.setItem(mineKey, JSON.stringify([...mine])); } catch (e) { /* 保存できなくても回答はできる */ }
+    };
+    const hasMine = () => answers.some((a) => mine.has(a.id));
+    const hasMarks = (a) => Object.keys(a.answers || {}).some((k) => candidates.some((c) => c.id === k));
+    let claiming = false; // 一覧にある名前を選んで回答中
+
+    // ------------------------------------------
     // 回答フォーム
     // ------------------------------------------
     function closeAnswerForm() {
         answerForm.classList.add('hidden');
         answerForm.innerHTML = '';
+        answerForm.dataset.view = '';
         editingId = null;
-        toggleAnswerBtn.textContent = "日程を回答する";
+        claiming = false;
+        updateAnswerButton();
     }
 
-    function openAnswerForm(answer = null) {
+    function updateAnswerButton() {
+        const formOpen = !answerForm.classList.contains('hidden') && !editingId && !claiming;
+        const mineExists = hasMine();
+        toggleAnswerBtn.textContent = formOpen ? '－ 閉じる' : (mineExists ? '＋ ほかの人の回答を追加' : '日程を回答する');
+        [['bg-[#7B2C3A]', 'text-white', 'hover:bg-[#5A1F29]'], ['bg-white', 'text-[#7B2C3A]', 'border-2', 'border-[#7B2C3A]', 'hover:bg-[#FBF3F0]']]
+            .forEach((classes, i) => classes.forEach((c) => toggleAnswerBtn.classList.toggle(c, i === 0 ? !mineExists : mineExists)));
+    }
+
+    // 「一覧にあなたの名前はありますか？」（出欠確認と同じ流れ）
+    function openChooser() {
+        editingId = null;
+        claiming = false;
+        const blank = answers.filter((a) => !hasMarks(a));
+        const done = answers.filter((a) => hasMarks(a));
+        const chip = (a, muted) => `<button type="button" data-pick="${escapeHTML(a.id)}" class="pick-chip min-h-[44px] px-3.5 rounded-md border-2 ${muted ? 'border-stone-200 text-stone-600' : 'border-[#E9CFC9] text-[#2B2523]'} bg-white text-sm font-bold hover:border-[#7B2C3A] transition">${escapeHTML(displayName(a))}</button>`;
+        answerForm.innerHTML = `
+            <div class="max-w-xl mx-auto">
+                <p class="text-base font-bold text-[#7B2C3A]">一覧にあなたの名前はありますか？</p>
+                <p class="text-sm text-stone-600 mt-1 mb-4">名前が入っている場合は、自分の名前を選んで回答・変更してください。</p>
+                ${answers.length > 15 ? `<input type="text" id="pickSearch" name="${randomName()}" autocomplete="off" class="w-full border border-stone-300 rounded-md p-2.5 text-base mb-3 focus:outline-none focus:border-[#7B2C3A] bg-white" placeholder="名前で探す">` : ''}
+                ${blank.length ? `
+                <p class="text-xs font-bold text-stone-600 mb-2">まだ回答していない人</p>
+                <div class="flex flex-wrap gap-2 mb-4">${blank.map((a) => chip(a, false)).join('')}</div>` : ''}
+                ${done.length ? `
+                <p class="text-xs font-bold text-stone-600 mb-2">回答済みの人（変更する場合）</p>
+                <div class="flex flex-wrap gap-2 mb-4">${done.map((a) => chip(a, true)).join('')}</div>` : ''}
+                <p class="text-xs font-bold text-stone-600 pt-3 mb-2 border-t border-stone-200">一覧に名前がない人</p>
+                <div class="flex gap-2">
+                    <button type="button" id="pickNew" class="flex-1 min-h-[48px] bg-[#7B2C3A] text-white text-base font-bold rounded-md hover:bg-[#5A1F29] transition">新しく回答する</button>
+                    <button type="button" id="pickCancel" class="bg-stone-200 px-5 rounded-md font-bold text-stone-700 hover:bg-stone-300 transition">閉じる</button>
+                </div>
+            </div>`;
+        answerForm.dataset.view = 'chooser';
+        answerForm.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => {
+            const a = answers.find((x) => x.id === b.getAttribute('data-pick'));
+            if (a) openAnswerForm(a, { claim: true });
+        }));
+        const search = answerForm.querySelector('#pickSearch');
+        if (search) {
+            search.addEventListener('input', () => {
+                const q = search.value.trim().toLowerCase();
+                answerForm.querySelectorAll('.pick-chip').forEach((b) => { b.classList.toggle('hidden', !!q && !b.textContent.toLowerCase().includes(q)); });
+            });
+        }
+        answerForm.querySelector('#pickNew').addEventListener('click', () => openAnswerForm());
+        answerForm.querySelector('#pickCancel').addEventListener('click', closeAnswerForm);
+        answerForm.classList.remove('hidden');
+        updateAnswerButton();
+        answerForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function openAnswerForm(answer = null, { claim = false } = {}) {
         editingId = answer ? answer.id : null;
+        claiming = claim;
+        answerForm.dataset.view = 'form';
         const values = (answer && answer.answers) || {};
         answerForm.innerHTML = `
             <div class="space-y-3 text-sm max-w-xl mx-auto">
-                ${answer ? `<p class="text-xs font-bold text-[#7B2C3A]">「${escapeHTML(displayName(answer))}」さんの回答を修正</p>` : ''}
+                <p class="text-base font-bold text-[#7B2C3A]">${answer ? (claim && !hasMarks(answer) ? `${escapeHTML(displayName(answer))} さんの日程を回答` : `${escapeHTML(displayName(answer))} さんの回答を変更`) : '日程を回答する'}</p>
                 <div class="grid grid-cols-2 gap-3">
                     <input type="text" id="ansLastName" name="${randomName()}" autocomplete="new-password" maxlength="100" class="w-full border border-stone-300 p-2 text-base focus:outline-none focus:border-[#7B2C3A] bg-white rounded-md" placeholder="姓" value="${escapeHTML(answer ? splitName(answer).lastName : '')}">
                     <input type="text" id="ansFirstName" name="${randomName()}" autocomplete="new-password" maxlength="100" class="w-full border border-stone-300 p-2 text-base focus:outline-none focus:border-[#7B2C3A] bg-white rounded-md" placeholder="名" value="${escapeHTML(answer ? splitName(answer).firstName : '')}">
@@ -186,7 +255,8 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
                 ${answer ? `<div class="text-right"><button id="ansDeleteBtn" type="button" class="text-xs text-stone-500 hover:text-red-500 transition">この回答を削除する（幹事用）</button></div>` : ''}
             </div>`;
         answerForm.classList.remove('hidden');
-        toggleAnswerBtn.textContent = "－ 閉じる";
+        updateAnswerButton();
+        answerForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
         answerForm.querySelectorAll('[data-cand]').forEach((row) => {
             row.querySelectorAll('.ans-btn').forEach((btn) => {
@@ -206,13 +276,43 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
         document.getElementById('ansSubmitBtn').addEventListener('click', submitAnswer);
         const delBtn = document.getElementById('ansDeleteBtn');
         if (delBtn) delBtn.addEventListener('click', () => deleteAnswer(answer));
-        if (!answer) document.getElementById('ansLastName').focus();
+        if (!answer) setTimeout(() => document.getElementById('ansLastName')?.focus({ preventScroll: true }), 300);
     }
 
     toggleAnswerBtn.addEventListener('click', () => {
-        if (answerForm.classList.contains('hidden') || editingId) openAnswerForm();
-        else closeAnswerForm();
+        const formOpen = !answerForm.classList.contains('hidden') && !editingId && !claiming;
+        if (formOpen) return closeAnswerForm();
+        if (answers.length > 0) openChooser();
+        else openAnswerForm();
     });
+
+    // 「あなたの回答」
+    function renderMyAnswers(open) {
+        const el = document.getElementById('myAnswers');
+        const list = answers.filter((a) => mine.has(a.id));
+        el.classList.toggle('hidden', list.length === 0);
+        if (!list.length) return;
+        el.innerHTML = `
+            <div class="bg-white border-2 border-[#7B2C3A] rounded-lg px-3 py-2.5">
+                <p class="text-xs font-bold text-[#7B2C3A] tracking-wider mb-1">あなたの回答</p>
+                ${list.map((a) => {
+                    const v = a.answers || {};
+                    const ok = candidates.filter((c) => v[c.id] === 'o').map((c) => formatCandidate(c));
+                    return `
+                    <div class="flex items-center justify-between gap-3 py-1.5">
+                        <div class="min-w-0">
+                            <div class="font-bold text-[#2B2523]">${escapeHTML(displayName(a))}</div>
+                            <p class="text-xs text-stone-600 mt-0.5 break-words">${ok.length ? `〇：${escapeHTML(ok.join('、'))}` : (hasMarks(a) ? '〇の日程はありません' : 'まだ〇△×を付けていません')}</p>
+                        </div>
+                        ${open ? `<button type="button" data-edit-mine="${escapeHTML(a.id)}" class="shrink-0 min-h-[44px] px-4 text-sm font-bold text-[#7B2C3A] border border-[#7B2C3A] rounded-md hover:bg-[#7B2C3A] hover:text-white transition">変更する</button>` : ''}
+                    </div>`;
+                }).join('')}
+            </div>`;
+        el.querySelectorAll('[data-edit-mine]').forEach((b) => b.addEventListener('click', () => {
+            const a = answers.find((x) => x.id === b.getAttribute('data-edit-mine'));
+            if (a) openAnswerForm(a);
+        }));
+    }
 
     async function submitAnswer() {
         const lastName = document.getElementById('ansLastName').value.trim();
@@ -229,13 +329,19 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
         btn.disabled = true;
         btn.textContent = '保存中...';
         try {
+            const first = !hasMine();
             if (editingId) {
                 await updateDoc(doc(answersRef, editingId), { lastName, firstName, name: deleteField(), answers: values, comment, updatedAt: serverTimestamp() });
+                // 一覧から自分の名前を選んで回答した → この端末の「あなた」にする
+                if (claiming && first) rememberMine(editingId);
             } else {
-                await addDoc(answersRef, { lastName, firstName, answers: values, comment, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+                const ref = await addDoc(answersRef, { lastName, firstName, answers: values, comment, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+                // この端末で最初に回答した人だけを「あなた」にする
+                if (first) rememberMine(ref.id);
             }
             closeAnswerForm();
-            tableContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            render();
+            document.getElementById('answerArea').scrollIntoView({ behavior: 'smooth', block: 'start' });
         } catch (e) {
             console.error(e);
             await showModal('alert', 'エラー', writeErrorMessage(e, isClosed()));
@@ -265,6 +371,8 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
         toggleAnswerBtn.classList.toggle('hidden', !open);
         document.getElementById('closedNotice').classList.toggle('hidden', open);
         if (!open && !answerForm.classList.contains('hidden')) closeAnswerForm();
+        updateAnswerButton();
+        renderMyAnswers(open);
 
         document.getElementById('answerCount').textContent = `回答 ${answers.length}人`;
 
@@ -297,7 +405,7 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
                 <th class="${th} ${fixed[3]}">${svgBatsu.replace('text-rose-600', 'text-stone-500')}</th>
                 ${answers.map((a) => `
                     <th class="${th} ${nameCol(a)}">
-                        <button type="button" data-edit="${escapeHTML(a.id)}" class="w-full line-clamp-2 break-all leading-snug text-[#7B2C3A] ${open ? 'hover:underline underline-offset-2' : 'cursor-default'}" title="${escapeHTML(displayName(a))}">${escapeHTML(displayName(a))}</button>
+                        <button type="button" data-edit="${escapeHTML(a.id)}" class="w-full line-clamp-2 break-all leading-snug text-[#7B2C3A] ${open ? 'hover:underline underline-offset-2' : 'cursor-default'}" title="${escapeHTML(displayName(a))}">${mine.has(a.id) ? '<span class="block text-xs leading-tight font-bold text-white bg-[#7B2C3A] rounded px-1 mx-auto w-fit mb-0.5">あなた</span>' : ''}${escapeHTML(displayName(a))}</button>
                     </th>`).join('')}
             </tr>`;
 
@@ -378,7 +486,7 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
                     ${answers.map((a) => `
                         <tr>
                             <td class="${td} ${mName} bg-[#F4F1EA]">
-                                <button type="button" data-edit="${escapeHTML(a.id)}" class="w-full line-clamp-2 break-all leading-snug font-bold text-[#7B2C3A] ${open ? 'hover:underline underline-offset-2' : 'cursor-default'}" title="${escapeHTML(displayName(a))}">${escapeHTML(displayName(a))}</button>
+                                <button type="button" data-edit="${escapeHTML(a.id)}" class="w-full line-clamp-2 break-all leading-snug font-bold text-[#7B2C3A] ${open ? 'hover:underline underline-offset-2' : 'cursor-default'}" title="${escapeHTML(displayName(a))}">${mine.has(a.id) ? '<span class="block text-xs leading-tight font-bold text-white bg-[#7B2C3A] rounded px-1 mx-auto w-fit mb-0.5">あなた</span>' : ''}${escapeHTML(displayName(a))}</button>
                                 ${a.comment ? `<button type="button" data-comment="${escapeHTML(a.id)}" class="w-full mt-0.5 text-xs text-stone-500 leading-snug line-clamp-2 break-all">${escapeHTML(a.comment)}</button>` : ''}
                             </td>
                             ${candidates.map((c, i) => {
