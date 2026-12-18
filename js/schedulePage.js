@@ -9,7 +9,7 @@ import {
 import { showModal, showManualCopy, svgEdit, svgMaru, svgSankaku, svgBatsu } from './ui.js';
 import { lineShareUrl } from './share.js';
 import {
-    calendarSectionHTML, setupCalendarButtons, setupCopyButton, pageHeaderHTML, infoListHTML, shareBarHTML, descriptionHTML,
+    calendarSectionHTML, setupCalendarButtons, setupCopyButton, pageHeaderHTML, infoListHTML, shareBarHTML, descriptionHTML, createdNoticeHTML,
 } from './pageParts.js';
 import { scheduleFormHTML, setupScheduleForm, readScheduleForm } from './scheduleForm.js';
 import { setupDeleteButton } from './admin.js';
@@ -50,7 +50,7 @@ function splitName(a) {
     return { lastName: a.name || '', firstName: '' };
 }
 
-export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, eventUrl, ensureAdmin, requirePin }) {
+export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, eventUrl, ensureAdmin, requirePin, justCreated = false }) {
     const eventRef = doc(db, "events", id);
     const answersRef = collection(db, "events", id, "answers");
     const candidates = eventData.candidates || [];
@@ -101,6 +101,7 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
 
             ${descriptionHTML(eventData.description)}
 
+            ${justCreated ? createdNoticeHTML('schedule') : ''}
             ${shareBarHTML(lineShareUrl(eventData.name || '', eventUrl, '日程の回答はこちらから'))}
 
             ${decidedHTML}

@@ -22,7 +22,8 @@ function createCategoryInputRow(value = '') {
 }
 
 // ev: 既存イベントのデータ（新規作成時は空）
-export function eventFormHTML(ev = {}, { includePin = false } = {}) {
+// collapsible: 場所・参加費などの任意の項目を「詳細を追加」の中にしまう（新規作成時）
+export function eventFormHTML(ev = {}, { includePin = false, collapsible = false } = {}) {
     const hasCategories = (ev.categories || []).length > 0;
     const hasDeadline = !!ev.deadline;
     const deadlineGroup = randomName();
@@ -35,9 +36,9 @@ export function eventFormHTML(ev = {}, { includePin = false } = {}) {
                 <input type="text" data-f="name" name="${randomName()}" autocomplete="new-password" maxlength="200" class="${inputCls}" value="${escapeHTML(ev.name || '')}">
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-                <div>
-                    <label class="${labelCls}">日にち</label>
+            <div class="grid grid-cols-2 md:grid-cols-3 gap-3">
+                <div class="col-span-2 md:col-span-1">
+                    <label class="${labelCls}">日にち <span class="font-normal text-xs text-stone-500">（未定なら空欄）</span></label>
                     <input type="date" data-f="date" name="${randomName()}" class="appearance-none min-w-0 ${inputCls}" value="${escapeHTML(ev.date || '')}">
                 </div>
                 <div>
@@ -56,6 +57,15 @@ export function eventFormHTML(ev = {}, { includePin = false } = {}) {
                 </div>
             </div>
 
+            ${collapsible ? `<details data-f="more" class="group rounded-lg border border-stone-200 bg-white">
+                <summary class="flex items-center justify-between gap-3 cursor-pointer select-none list-none px-4 py-3 min-h-[52px] [&::-webkit-details-marker]:hidden">
+                    <span>
+                        <span class="block font-bold text-[#2B2523]">詳細を追加</span>
+                        <span class="block text-xs text-stone-500 mt-0.5">場所・参加費・回答締切・カテゴリー・備考（あとからでも入れられます）</span>
+                    </span>
+                    <span class="shrink-0 text-[#7B2C3A] text-lg leading-none transition-transform group-open:rotate-45" aria-hidden="true">＋</span>
+                </summary>
+                <div class="space-y-4 px-4 pb-4 pt-1 border-t border-stone-100">` : ''}
             <div>
                 <label class="${labelCls}">参加費</label>
                 <div class="flex items-center gap-2">
@@ -108,10 +118,12 @@ export function eventFormHTML(ev = {}, { includePin = false } = {}) {
                 <textarea data-f="description" name="${randomName()}" autocomplete="new-password" maxlength="10000" class="${inputCls} h-24">${escapeHTML(ev.description || '')}</textarea>
             </div>
 
+            ${collapsible ? `</div></details>` : ''}
+
             ${includePin ? `
             <div class="border-t border-stone-200 pt-4 mt-4">
-                <label class="block font-bold mb-1 text-[#7B2C3A]">管理用パスワード（数字4桁） <span class="text-[#7B2C3A]">*</span></label>
-                <p class="text-xs text-stone-500 mb-2">※イベント内容の編集・削除時に必要になります。作成した端末では入力を省略できます。</p>
+                <label class="block font-bold mb-1 text-[#2B2523]">管理用パスワード（数字4桁） <span class="text-[#7B2C3A]">*</span></label>
+                <p class="text-xs text-stone-600 mb-2 leading-relaxed">あとで内容を編集・削除するときに使います。作ったこの端末では入力を省略できますが、ほかの端末で編集するときに必要なので、メモしておいてください。</p>
                 <input type="text" inputmode="numeric" pattern="[0-9]*" data-f="pin" name="${randomName()}" maxlength="4" autocomplete="new-password" class="w-1/2 md:w-1/3 border border-stone-300 rounded-md p-2 text-base focus:outline-none focus:border-[#7B2C3A] tracking-widest bg-white transition text-center">
             </div>
             ` : ''}

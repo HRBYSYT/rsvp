@@ -11,7 +11,7 @@ import { eventFormHTML, setupEventForm, readEventForm } from './eventForm.js';
 import { setupRoster } from './roster.js';
 import { lineShareUrl } from './share.js';
 import {
-    calendarSectionHTML, setupCalendarButtons, setupCopyButton, pageHeaderHTML, infoListHTML, shareBarHTML, descriptionHTML,
+    calendarSectionHTML, setupCalendarButtons, setupCopyButton, pageHeaderHTML, infoListHTML, shareBarHTML, descriptionHTML, createdNoticeHTML, consumeCreatedFlag,
 } from './pageParts.js';
 import { checkAdminDevice, createAdminGate, deleteExpiredEvent, setupDeleteButton } from './admin.js';
 import { renderSchedulePage } from './schedulePage.js';
@@ -19,6 +19,9 @@ import { renderWarikanPage } from './warikanPage.js';
 import { setupSettlement } from './settlement.js';
 
 export async function renderEventPage(appDiv, id, user) {
+    // 作成直後か（日程調整・割り勘のページにも渡す）
+    const justCreated = consumeCreatedFlag();
+
     appDiv.innerHTML = `<div class="text-center text-stone-500 py-10">読み込み中...</div>`;
 
     const eventRef = doc(db, "events", id);
@@ -57,11 +60,11 @@ export async function renderEventPage(appDiv, id, user) {
     const eventUrl = `${window.location.origin}${APP_ROOT}?id=${encodeURIComponent(id)}`;
 
     if (eventData.type === 'schedule') {
-        renderSchedulePage({ appDiv, id, user, eventData, expireAt, eventUrl, ensureAdmin, requirePin });
+        renderSchedulePage({ appDiv, id, user, eventData, expireAt, eventUrl, ensureAdmin, requirePin, justCreated });
         return;
     }
     if (eventData.type === 'warikan') {
-        renderWarikanPage({ appDiv, id, user, eventData, expireAt, eventUrl, ensureAdmin, requirePin });
+        renderWarikanPage({ appDiv, id, user, eventData, expireAt, eventUrl, ensureAdmin, requirePin, justCreated });
         return;
     }
 
@@ -105,6 +108,7 @@ export async function renderEventPage(appDiv, id, user) {
 
             ${descriptionHTML(eventData.description)}
 
+            ${justCreated ? createdNoticeHTML('rsvp') : ''}
             ${shareBarHTML(lineShareUrl(eventData.name || '', eventUrl))}
 
             ${calendarHTML ? `<div class="mb-2">${calendarHTML}</div>` : ''}

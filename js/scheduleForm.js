@@ -67,8 +67,8 @@ export function scheduleFormHTML(ev = {}, { includePin = false } = {}) {
 
             ${includePin ? `
             <div class="border-t border-stone-200 pt-4 mt-4">
-                <label class="block font-bold mb-1 text-[#7B2C3A]">管理用パスワード（数字4桁） <span class="text-[#7B2C3A]">*</span></label>
-                <p class="text-xs text-stone-500 mb-2">※日程の決定・編集・削除時に必要になります。作成した端末では入力を省略できます。</p>
+                <label class="block font-bold mb-1 text-[#2B2523]">管理用パスワード（数字4桁） <span class="text-[#7B2C3A]">*</span></label>
+                <p class="text-xs text-stone-600 mb-2 leading-relaxed">日程の決定・編集・削除に使います。作った端末では入力を省略できますが、ほかの端末で操作するときや削除するときに必要なので、メモしておいてください。</p>
                 <input type="text" inputmode="numeric" pattern="[0-9]*" data-f="pin" name="${randomName()}" maxlength="4" autocomplete="new-password" class="w-1/2 md:w-1/3 border border-stone-300 rounded-md p-2 text-base focus:outline-none focus:border-[#7B2C3A] tracking-widest bg-white transition text-center">
             </div>
             ` : ''}

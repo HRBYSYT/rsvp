@@ -4,12 +4,12 @@ import { db } from './firebase.js';
 import { escapeHTML, formatDateJa, formatDateWithWeekday, RETENTION_DAYS, APP_ROOT } from './utils.js';
 import { showModal, showManualCopy, svgEdit } from './ui.js';
 import { lineShareUrl } from './share.js';
-import { setupCopyButton, pageHeaderHTML, infoListHTML, shareBarHTML, descriptionHTML } from './pageParts.js';
+import { setupCopyButton, pageHeaderHTML, infoListHTML, shareBarHTML, descriptionHTML, createdNoticeHTML } from './pageParts.js';
 import { setupDeleteButton } from './admin.js';
 import { setupSettlement } from './settlement.js';
 import { warikanFormHTML, setupWarikanForm, readWarikanForm } from './warikanForm.js';
 
-export function renderWarikanPage({ appDiv, id, user, eventData, expireAt, eventUrl, ensureAdmin, requirePin }) {
+export function renderWarikanPage({ appDiv, id, user, eventData, expireAt, eventUrl, ensureAdmin, requirePin, justCreated = false }) {
     const eventRef = doc(db, "events", id);
     const members = eventData.members || [];
     document.title = eventData.name || '割り勘';
@@ -25,6 +25,7 @@ export function renderWarikanPage({ appDiv, id, user, eventData, expireAt, event
 
             ${descriptionHTML(eventData.description)}
 
+            ${justCreated ? createdNoticeHTML('warikan') : ''}
             ${shareBarHTML(lineShareUrl(eventData.name || '', eventUrl, '立て替えの記録・精算はこちらから'))}
         </div>
 

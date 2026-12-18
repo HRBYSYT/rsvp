@@ -10,16 +10,14 @@ import { warikanFormHTML, setupWarikanForm, readWarikanForm } from './warikanFor
 const MODES = {
     rsvp: {
         label: '出欠確認',
-        sub: '日にちが決まっている',
         note: '日にちが決まっている集まりの、出欠・会費の集金をまとめて管理できます。',
         button: '出欠確認ページを作成する',
-        html: () => eventFormHTML({}, { includePin: true }),
+        html: () => eventFormHTML({}, { includePin: true, collapsible: true }),
         setup: (form) => setupEventForm(form),
         read: (form) => readEventForm(form, { includePin: true }),
     },
     schedule: {
         label: '日程調整',
-        sub: '候補日から決めたい',
         note: '候補日にみんなが〇△×で回答。日程が決まったら、そのまま出欠確認ページに切り替えられます。',
         button: '日程調整ページを作成する',
         html: () => scheduleFormHTML({}, { includePin: true }),
@@ -28,7 +26,6 @@ const MODES = {
     },
     warikan: {
         label: '割り勘',
-        sub: '立て替えを精算',
         note: '旅行や集まりで誰かが立て替えたお金を記録すると、誰が誰にいくら払えばよいかを自動で計算します。',
         button: '割り勘ページを作成する',
         html: () => warikanFormHTML({}, { includePin: true }),
@@ -45,18 +42,16 @@ export function renderCreateEventPage(appDiv, user) {
     const initialMode = MODES[requested] ? requested : 'rsvp';
 
     appDiv.innerHTML = `
-        <h1 class="text-xl md:text-2xl font-bold mb-5 text-center text-[#7B2C3A] tracking-wider">新規イベント作成</h1>
-        <div class="grid grid-cols-3 gap-1.5 md:gap-2 mb-3 px-1" role="tablist">
+        <h1 class="text-[1.375rem] md:text-[1.75rem] font-bold mb-1 text-center text-[#2B2523]">イベントを作成</h1>
+        <p class="text-center text-sm text-stone-600 mb-5">登録不要・無料。作ったページのURLを送るだけで使えます。</p>
+        <div class="grid grid-cols-3 gap-1 p-1 mb-3 bg-[#EFE9DF] rounded-lg" role="tablist" aria-label="作るものを選ぶ">
             ${Object.entries(MODES).map(([key, m]) => `
-                <button type="button" role="tab" data-mode="${key}" class="mode-tab py-2.5 px-1 md:px-2 rounded-md border-2 transition text-center">
-                    <span class="block font-bold text-sm md:text-base tracking-wider">${m.label}</span>
-                    <span class="block text-xs mt-0.5 opacity-80 leading-tight">${m.sub}</span>
-                </button>`).join('')}
+                <button type="button" role="tab" data-mode="${key}" class="mode-tab min-h-[44px] px-1 rounded-md text-sm md:text-base font-bold transition">${m.label}</button>`).join('')}
         </div>
-        <p id="modeNote" class="text-xs text-stone-500 mb-5 px-1 leading-relaxed"></p>
+        <p id="modeNote" class="text-sm text-stone-600 mb-6 px-1 leading-relaxed"></p>
         <form id="createForm" autocomplete="off" onsubmit="return false;" class="px-1"></form>
         <div class="pt-6 pb-6 px-1">
-            <button id="createBtn" type="button" class="w-full bg-[#7B2C3A] text-white font-bold py-3 rounded-md hover:bg-[#5A1F29] transition shadow-md tracking-wider disabled:opacity-60"></button>
+            <button id="createBtn" type="button" class="w-full min-h-[52px] bg-[#7B2C3A] text-white text-base font-bold py-3 rounded-md hover:bg-[#5A1F29] transition shadow-md tracking-wider disabled:opacity-60"></button>
         </div>
     `;
 
@@ -71,12 +66,12 @@ export function renderCreateEventPage(appDiv, user) {
         appDiv.querySelectorAll('.mode-tab').forEach((tab) => {
             const active = tab.getAttribute('data-mode') === mode;
             tab.setAttribute('aria-selected', String(active));
-            tab.classList.toggle('bg-[#7B2C3A]', active);
-            tab.classList.toggle('text-white', active);
-            tab.classList.toggle('border-[#7B2C3A]', active);
-            tab.classList.toggle('bg-white', !active);
+            // 選んでいるタブは白く浮かせる（切り替えスイッチの見た目）
+            tab.classList.toggle('bg-white', active);
+            tab.classList.toggle('text-[#7B2C3A]', active);
+            tab.classList.toggle('shadow-[0_1px_3px_rgba(43,37,35,0.18)]', active);
             tab.classList.toggle('text-stone-600', !active);
-            tab.classList.toggle('border-stone-200', !active);
+            tab.classList.toggle('hover:text-[#2B2523]', !active);
         });
         document.getElementById('modeNote').textContent = m.note;
         form.innerHTML = m.html();
@@ -110,7 +105,8 @@ export function renderCreateEventPage(appDiv, user) {
             batch.set(doc(db, "events", eventRef.id, "private", "admin"), { pin: result.pin });
             batch.set(doc(db, "events", eventRef.id, "admins", user.uid), { pin: result.pin, createdAt: serverTimestamp() });
             await batch.commit();
-            window.location.assign(`${APP_ROOT}?id=${eventRef.id}`);
+            // 作成直後だけ「みんなに送りましょう」の案内を出す（created=1 は表示後に URL から消す）
+            window.location.assign(`${APP_ROOT}?id=${eventRef.id}&created=1`);
         } catch (e) {
             console.error(e);
             await showModal('alert', 'エラー', '通信エラーが発生しました。時間をおいてもう一度お試しください。');

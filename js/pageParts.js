@@ -148,3 +148,28 @@ export function shareBarHTML(lineUrl) {
 export const descriptionHTML = (text) => (text
     ? `<div class="bg-[#F6F2EA] px-4 py-3.5 mb-5 text-[15px] text-[#3D3532] leading-[1.9] whitespace-pre-wrap break-words rounded-lg">${escapeHTML(text)}</div>`
     : '');
+
+// 作成直後の案内（URL の created=1 を見て一度だけ出す）
+export function consumeCreatedFlag() {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('created') !== '1') return false;
+    params.delete('created');
+    const rest = params.toString();
+    try { window.history.replaceState(null, '', `${window.location.pathname}${rest ? `?${rest}` : ''}${window.location.hash}`); } catch (e) { /* 表示には影響しない */ }
+    return true;
+}
+
+const CREATED_TEXT = {
+    rsvp: ['出欠確認のページができました', '下の「LINEで送る」から、グループやトークに送ってください。URLを知っている人だけが開けます。'],
+    schedule: ['日程調整のページができました', '下の「LINEで送る」から送って、候補日に〇△×を付けてもらいましょう。'],
+    warikan: ['割り勘のページができました', '下の「LINEで送る」からメンバーに送ると、みんなで立て替えを記録できます。'],
+};
+export function createdNoticeHTML(kind) {
+    const [title, text] = CREATED_TEXT[kind];
+    return `
+        <div class="mb-3 rounded-lg border border-[#06C755]/40 bg-[#EFFAF3] px-4 py-3" role="status">
+            <p class="font-bold text-[#14532D]">${title}</p>
+            <p class="text-sm text-[#2B2523] mt-1 leading-relaxed">${text}</p>
+            <p class="text-xs text-stone-600 mt-1.5">管理用パスワードは、編集や削除のときに使います。忘れないようにメモしておいてください。</p>
+        </div>`;
+}
