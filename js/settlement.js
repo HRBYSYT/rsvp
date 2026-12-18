@@ -16,7 +16,7 @@ export const MAX_AMOUNT = 10000000;
 const yen = (n) => `${n.toLocaleString()}円`;
 const tsMillis = (x) => (x && typeof x.toMillis === 'function' ? x.toMillis() : Date.now());
 
-const inputCls = "w-full border border-stone-300 rounded-sm p-2 text-base focus:outline-none focus:border-[#7B2C3A] bg-white transition";
+const inputCls = "w-full border border-stone-300 rounded-md p-2 text-base focus:outline-none focus:border-[#7B2C3A] bg-white transition";
 
 // heading: 見出し / note: 見出しの下の説明 / emptyMembersMessage: メンバーがいないときの案内
 // onExpensesChange(件数): 記録の件数が変わったとき（出欠確認ページで、記録があれば最初から開いておくため）
@@ -36,12 +36,12 @@ export function setupSettlement({ root, eventId, heading = '割り勘・精算',
             <h2 class="text-base md:text-lg font-bold text-stone-800 tracking-wider pl-1">${escapeHTML(heading)}</h2>
             <span data-s="total" class="text-xs md:text-sm font-bold text-stone-500"></span>
         </div>
-        ${note ? `<p class="text-[10px] md:text-xs text-stone-400 mb-3 pl-1 leading-snug">${note}</p>` : ''}
+        ${note ? `<p class="text-xs text-stone-500 mb-3 pl-1 leading-snug">${note}</p>` : ''}
         <div class="mb-4 text-center">
-            <button data-s="addBtn" type="button" class="bg-[#7B2C3A] text-white text-sm font-bold px-8 py-3 rounded-sm shadow-md hover:bg-[#5A1F29] transition tracking-widest">＋ 立て替えを記録する</button>
-            <p data-s="noMembers" class="hidden text-xs text-stone-500 bg-stone-100 border border-stone-200 rounded-sm py-3 px-2">${emptyMembersMessage}</p>
+            <button data-s="addBtn" type="button" class="bg-[#7B2C3A] text-white text-sm font-bold px-8 py-3 rounded-md shadow-md hover:bg-[#5A1F29] transition tracking-widest">＋ 立て替えを記録する</button>
+            <p data-s="noMembers" class="hidden text-xs text-stone-500 bg-stone-100 border border-stone-200 rounded-md py-3 px-2">${emptyMembersMessage}</p>
         </div>
-        <form data-s="form" autocomplete="off" onsubmit="return false;" class="hidden mb-6 bg-[#F4F1EA] p-3 md:p-4 border border-stone-200 rounded-sm"></form>
+        <form data-s="form" autocomplete="off" onsubmit="return false;" class="hidden mb-6 bg-[#F4F1EA] p-3 md:p-4 border border-stone-200 rounded-md"></form>
 
         <h3 class="font-bold text-stone-700 text-sm mb-2 pl-2 border-l-[3px] border-[#7B2C3A]">精算方法</h3>
         <div data-s="transfers" class="mb-6"></div>
@@ -49,7 +49,7 @@ export function setupSettlement({ root, eventId, heading = '割り勘・精算',
         <h3 class="font-bold text-stone-700 text-sm mb-2 pl-2 border-l-[3px] border-[#7B2C3A]">立て替えの記録</h3>
         <div data-s="expenses" class="mb-6"></div>
 
-        <details data-s="balanceBox" class="hidden bg-white border border-stone-200 rounded-sm">
+        <details data-s="balanceBox" class="hidden bg-white border border-stone-200 rounded-md">
             <summary class="cursor-pointer select-none px-3 py-2 text-sm font-bold text-stone-600">メンバーごとの内訳</summary>
             <div data-s="balances" class="overflow-x-auto overscroll-x-none border-t border-stone-200"></div>
         </details>
@@ -95,7 +95,7 @@ export function setupSettlement({ root, eventId, heading = '割り勘・精算',
                 <div>
                     <label class="block font-bold mb-1 text-stone-700">金額 <span class="text-[#7B2C3A]">*</span></label>
                     <div class="flex items-center gap-2">
-                        <input type="text" inputmode="numeric" pattern="[0-9]*" data-s="amount" name="${randomName()}" autocomplete="off" class="w-1/2 md:w-1/3 border border-stone-300 rounded-sm p-2 text-base focus:outline-none focus:border-[#7B2C3A] bg-white transition text-right" value="${expense ? escapeHTML(formatFeeInput(expense.amount)) : ''}">
+                        <input type="text" inputmode="numeric" pattern="[0-9]*" data-s="amount" name="${randomName()}" autocomplete="off" class="w-1/2 md:w-1/3 border border-stone-300 rounded-md p-2 text-base focus:outline-none focus:border-[#7B2C3A] bg-white transition text-right" value="${expense ? escapeHTML(formatFeeInput(expense.amount)) : ''}">
                         <span class="text-stone-700 font-bold">円</span>
                     </div>
                 </div>
@@ -114,9 +114,9 @@ export function setupSettlement({ root, eventId, heading = '割り勘・精算',
                             <button type="button" data-s="checkNone" class="text-stone-500 hover:underline">全員はずす</button>
                         </div>
                     </div>
-                    <div class="flex flex-wrap gap-1.5 bg-white border border-stone-200 rounded-sm p-2">
+                    <div class="flex flex-wrap gap-1.5 bg-white border border-stone-200 rounded-md p-2">
                         ${choices.map((m) => `
-                            <label class="flex items-center gap-1.5 border border-stone-200 rounded-sm px-2 py-1 cursor-pointer select-none has-[:checked]:border-[#7B2C3A] has-[:checked]:bg-[#F4F1EA]">
+                            <label class="flex items-center gap-1.5 border border-stone-200 rounded-md px-2 py-1 cursor-pointer select-none has-[:checked]:border-[#7B2C3A] has-[:checked]:bg-[#F4F1EA]">
                                 <input type="checkbox" data-s="participant" value="${escapeHTML(m.id)}" class="accent-[#7B2C3A]" ${checked.has(m.id) ? 'checked' : ''}>
                                 <span class="text-stone-700">${escapeHTML(m.name)}</span>
                             </label>`).join('')}
@@ -125,17 +125,17 @@ export function setupSettlement({ root, eventId, heading = '割り勘・精算',
                     <label class="mt-2 flex items-center gap-1.5 text-xs font-bold text-stone-600 cursor-pointer select-none w-fit">
                         <input type="checkbox" data-s="customToggle" class="accent-[#7B2C3A]" ${hasFixed ? 'checked' : ''}> 人によって負担額を変える
                     </label>
-                    <div data-s="customArea" class="hidden mt-2 bg-white border border-stone-200 rounded-sm p-2">
-                        <p class="text-[10px] md:text-xs text-stone-500 mb-2 leading-snug">金額を入れた人はその額、空欄の人は残りを均等に割ります。</p>
+                    <div data-s="customArea" class="hidden mt-2 bg-white border border-stone-200 rounded-md p-2">
+                        <p class="text-xs text-stone-500 mb-2 leading-snug">金額を入れた人はその額、空欄の人は残りを均等に割ります。</p>
                         <div data-s="customList" class="space-y-1.5"></div>
                         <p data-s="customSum" class="text-xs font-bold mt-2"></p>
                     </div>
                 </div>
                 <div class="flex gap-2">
-                    <button data-s="submit" type="button" class="flex-1 bg-[#7B2C3A] text-white font-bold py-2.5 rounded-sm hover:bg-[#5A1F29] transition shadow-sm disabled:opacity-60">${expense ? '修正を保存する' : '記録する'}</button>
-                    <button data-s="cancel" type="button" class="bg-stone-300 px-4 py-2.5 rounded-sm font-bold text-stone-700 hover:bg-stone-400 transition">キャンセル</button>
+                    <button data-s="submit" type="button" class="flex-1 bg-[#7B2C3A] text-white font-bold py-2.5 rounded-md hover:bg-[#5A1F29] transition shadow-sm disabled:opacity-60">${expense ? '修正を保存する' : '記録する'}</button>
+                    <button data-s="cancel" type="button" class="bg-stone-300 px-4 py-2.5 rounded-md font-bold text-stone-700 hover:bg-stone-400 transition">キャンセル</button>
                 </div>
-                ${expense ? '<div class="text-right"><button data-s="delete" type="button" class="text-[10px] text-stone-400 hover:text-red-500 transition">この記録を削除する</button></div>' : ''}
+                ${expense ? '<div class="text-right"><button data-s="delete" type="button" class="text-xs text-stone-500 hover:text-red-500 transition">この記録を削除する</button></div>' : ''}
             </div>`;
 
         form.classList.remove('hidden');
@@ -169,7 +169,7 @@ export function setupSettlement({ root, eventId, heading = '割り勘・精算',
             });
             const err = amount ? checkFixedShares(amount, ids, fixed) : null;
             const sumEl = $('customSum');
-            if (!amount) { sumEl.textContent = '先に金額を入れてください。'; sumEl.className = 'text-xs font-bold mt-2 text-stone-400'; }
+            if (!amount) { sumEl.textContent = '先に金額を入れてください。'; sumEl.className = 'text-xs font-bold mt-2 text-stone-500'; }
             else if (err) { sumEl.textContent = err; sumEl.className = 'text-xs font-bold mt-2 text-rose-600'; }
             else { sumEl.textContent = `✓ 合計 ${yen(amount)} になっています`; sumEl.className = 'text-xs font-bold mt-2 text-emerald-700'; }
         };
@@ -181,9 +181,9 @@ export function setupSettlement({ root, eventId, heading = '割り勘・精算',
             $('customList').innerHTML = choices.filter((m) => ids.has(m.id)).map((m) => `
                 <div class="flex items-center gap-2">
                     <span class="flex-1 min-w-0 truncate text-stone-700">${escapeHTML(m.name)}</span>
-                    <input type="text" inputmode="numeric" pattern="[0-9]*" data-custom="${escapeHTML(m.id)}" name="${randomName()}" autocomplete="off" class="w-32 border border-stone-300 rounded-sm p-1.5 text-base text-right focus:outline-none focus:border-[#7B2C3A] bg-white" value="${escapeHTML(formatFeeInput(fixedInput.get(m.id) || ''))}">
+                    <input type="text" inputmode="numeric" pattern="[0-9]*" data-custom="${escapeHTML(m.id)}" name="${randomName()}" autocomplete="off" class="w-32 border border-stone-300 rounded-md p-1.5 text-base text-right focus:outline-none focus:border-[#7B2C3A] bg-white" value="${escapeHTML(formatFeeInput(fixedInput.get(m.id) || ''))}">
                     <span class="text-stone-600 text-xs">円</span>
-                </div>`).join('') || '<p class="text-xs text-stone-400">「誰の分？」を選んでください。</p>';
+                </div>`).join('') || '<p class="text-xs text-stone-500">「誰の分？」を選んでください。</p>';
             form.querySelectorAll('[data-custom]').forEach((inp) => {
                 inp.addEventListener('input', () => {
                     inp.value = formatFeeInput(inp.value);
@@ -313,22 +313,22 @@ export function setupSettlement({ root, eventId, heading = '割り勘・精算',
         const transfers = computeTransfers(balances);
 
         // ---- 精算方法 ----
-        const card = "flex items-center justify-between gap-2 bg-white border border-stone-200 rounded-sm px-3 py-2";
+        const card = "flex items-center justify-between gap-2 bg-white border border-stone-200 rounded-md px-3 py-2";
         let transfersHTML = '';
         if (expenses.length === 0) {
-            transfersHTML = '<p class="text-xs text-stone-400 bg-white border border-stone-200 rounded-sm px-3 py-3 text-center">立て替えを記録すると、誰が誰にいくら払えばよいかが表示されます。</p>';
+            transfersHTML = '<p class="text-xs text-stone-500 bg-white border border-stone-200 rounded-md px-3 py-3 text-center">立て替えを記録すると、誰が誰にいくら払えばよいかが表示されます。</p>';
         } else if (transfers.length === 0) {
-            transfersHTML = '<p class="text-sm font-bold text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-sm px-3 py-3 text-center">精算はすべて完了しています</p>';
+            transfersHTML = '<p class="text-sm font-bold text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-md px-3 py-3 text-center">精算はすべて完了しています</p>';
         } else {
             transfersHTML = `<div class="space-y-1.5">${transfers.map((t, i) => `
                 <div class="${card}">
                     <div class="min-w-0 text-sm text-stone-700 leading-snug">
                         <span class="font-bold">${escapeHTML(nameOf(t.from))}</span>
-                        <span class="text-stone-400 mx-1">→</span>
+                        <span class="text-stone-500 mx-1">→</span>
                         <span class="font-bold">${escapeHTML(nameOf(t.to))}</span>
                         <div class="text-base font-bold text-[#7B2C3A]">${yen(t.amount)}</div>
                     </div>
-                    <button type="button" data-pay="${i}" class="shrink-0 text-xs font-bold text-emerald-700 border border-emerald-600 bg-white hover:bg-emerald-600 hover:text-white px-2.5 py-1.5 rounded-sm transition">精算済みにする</button>
+                    <button type="button" data-pay="${i}" class="shrink-0 text-xs font-bold text-emerald-700 border border-emerald-700 bg-white hover:bg-emerald-700 hover:text-white px-2.5 py-1.5 rounded-md transition">精算済みにする</button>
                 </div>`).join('')}</div>`;
         }
         const donePayments = [...payments].sort((a, b) => tsMillis(a.createdAt) - tsMillis(b.createdAt));
@@ -336,16 +336,16 @@ export function setupSettlement({ root, eventId, heading = '割り勘・精算',
             transfersHTML += `
                 <div class="mt-3 text-xs font-bold text-stone-500 pl-1 mb-1">精算済み</div>
                 <div class="space-y-1">${donePayments.map((p) => `
-                    <div class="flex items-center justify-between gap-2 px-3 py-1.5 bg-stone-50 border border-stone-200 rounded-sm text-xs md:text-sm text-stone-500">
-                        <span class="min-w-0"><span class="text-emerald-600 font-bold mr-1">✓</span>${escapeHTML(nameOf(p.from))} → ${escapeHTML(nameOf(p.to))}　${yen(p.amount)}</span>
-                        <button type="button" data-undo="${escapeHTML(p.id)}" class="shrink-0 text-[10px] md:text-xs text-stone-400 hover:text-[#7B2C3A] underline underline-offset-2">取り消す</button>
+                    <div class="flex items-center justify-between gap-2 px-3 py-1.5 bg-stone-50 border border-stone-200 rounded-md text-xs md:text-sm text-stone-500">
+                        <span class="min-w-0"><span class="text-emerald-700 font-bold mr-1">✓</span>${escapeHTML(nameOf(p.from))} → ${escapeHTML(nameOf(p.to))}　${yen(p.amount)}</span>
+                        <button type="button" data-undo="${escapeHTML(p.id)}" class="shrink-0 text-xs text-stone-500 hover:text-[#7B2C3A] underline underline-offset-2">取り消す</button>
                     </div>`).join('')}</div>`;
         }
         $('transfers').innerHTML = transfersHTML;
 
         // ---- 立て替えの記録 ----
         const sortedExpenses = [...expenses].sort((a, b) => tsMillis(a.createdAt) - tsMillis(b.createdAt));
-        $('expenses').innerHTML = sortedExpenses.length ? `<div class="bg-white border border-stone-200 rounded-sm divide-y divide-stone-200">${sortedExpenses.map((e) => {
+        $('expenses').innerHTML = sortedExpenses.length ? `<div class="bg-white border border-stone-200 rounded-md divide-y divide-stone-200">${sortedExpenses.map((e) => {
             const ids = e.participantIds || [];
             const everyone = members.length > 0 && ids.length === members.length && members.every((m) => ids.includes(m.id));
             const who = everyone ? `全員（${ids.length}人）` : `${ids.map((id) => escapeHTML(nameOf(id))).join('、')}（${ids.length}人）`;
@@ -353,20 +353,20 @@ export function setupSettlement({ root, eventId, heading = '割り勘・精算',
                 <button type="button" data-edit="${escapeHTML(e.id)}" class="w-full text-left px-3 py-2 hover:bg-stone-50 transition flex items-start justify-between gap-3">
                     <div class="min-w-0">
                         <div class="font-bold text-stone-800 text-sm break-words">${escapeHTML(e.title)}</div>
-                        <div class="text-[11px] md:text-xs text-stone-500 leading-snug mt-0.5">
+                        <div class="text-xs text-stone-500 leading-snug mt-0.5">
                             <span class="font-bold text-stone-600">${escapeHTML(nameOf(e.payerId))}</span> が立て替え ／ ${who}の分
                         </div>
                         ${e.fixedShares && Object.keys(e.fixedShares).length ? `
-                        <div class="text-[11px] md:text-xs text-[#7B2C3A] leading-snug mt-0.5">
+                        <div class="text-xs text-[#7B2C3A] leading-snug mt-0.5">
                             負担額：${[...expenseShares(e)].map(([id, v]) => `${escapeHTML(nameOf(id))} ${yen(v)}`).join('・')}
                         </div>` : ''}
                     </div>
                     <div class="shrink-0 text-right">
                         <div class="font-bold text-stone-800">${yen(e.amount)}</div>
-                        <div class="text-[10px] text-stone-400 mt-0.5">${svgEdit}修正</div>
+                        <div class="text-xs text-stone-500 mt-0.5">${svgEdit}修正</div>
                     </div>
                 </button>`;
-        }).join('')}</div>` : '<p class="text-xs text-stone-400 pl-1">まだ記録がありません。</p>';
+        }).join('')}</div>` : '<p class="text-xs text-stone-500 pl-1">まだ記録がありません。</p>';
 
         // ---- メンバーごとの内訳 ----
         const rows = [...balances.values()].filter((r) => memberIds.includes(r.id) || r.paid || r.owed || r.sent || r.received);
@@ -383,7 +383,7 @@ export function setupSettlement({ root, eventId, heading = '割り勘・精算',
                         <td class="${td} text-left font-bold text-stone-700">${escapeHTML(nameOf(r.id))}</td>
                         <td class="${td}">${yen(r.paid)}</td>
                         <td class="${td}">${yen(r.owed)}</td>
-                        <td class="${td} font-bold ${r.balance > 0 ? 'text-emerald-700' : r.balance < 0 ? 'text-rose-600' : 'text-stone-400'}">
+                        <td class="${td} font-bold ${r.balance > 0 ? 'text-emerald-700' : r.balance < 0 ? 'text-rose-600' : 'text-stone-500'}">
                             ${r.balance > 0 ? `${yen(r.balance)} 受け取る` : r.balance < 0 ? `${yen(-r.balance)} 払う` : '精算済み'}
                         </td>
                     </tr>`).join('')}</tbody>

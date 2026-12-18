@@ -4,13 +4,13 @@ import { svgPlus, svgTrash } from './ui.js';
 
 export const MAX_MEMBERS = 50;
 
-const inputCls = "w-full border border-stone-300 rounded-sm p-2 text-base focus:outline-none focus:border-[#7B2C3A] bg-white transition";
+const inputCls = "w-full border border-stone-300 rounded-md p-2 text-base focus:outline-none focus:border-[#7B2C3A] bg-white transition";
 const labelCls = "block font-bold mb-1 text-stone-700";
 
 function memberRowHTML(m = {}) {
     return `
         <div class="member-row flex items-center gap-1.5 w-full min-w-0" data-id="${escapeHTML(m.id || randomId())}">
-            <input type="text" class="member-name flex-1 min-w-0 border border-stone-300 rounded-sm p-2 text-base focus:outline-none focus:border-[#7B2C3A] bg-white transition" maxlength="50" placeholder="名前" value="${escapeHTML(m.name || '')}" name="${randomName()}" autocomplete="off">
+            <input type="text" class="member-name flex-1 min-w-0 border border-stone-300 rounded-md p-2 text-base focus:outline-none focus:border-[#7B2C3A] bg-white transition" maxlength="50" placeholder="名前" value="${escapeHTML(m.name || '')}" name="${randomName()}" autocomplete="off">
             <button type="button" class="member-del p-1 shrink-0" aria-label="このメンバーを削除">${svgTrash}</button>
         </div>`;
 }
@@ -24,10 +24,10 @@ export function warikanFormHTML(ev = {}, { includePin = false } = {}) {
                 <input type="text" data-f="name" name="${randomName()}" autocomplete="new-password" maxlength="200" class="${inputCls}" value="${escapeHTML(ev.name || '')}">
             </div>
 
-            <div class="bg-[#F4F1EA] p-3 border border-stone-200 rounded-sm">
+            <div class="bg-[#F4F1EA] p-3 border border-stone-200 rounded-md">
                 <label class="${labelCls}">メンバー <span class="text-[#7B2C3A]">*</span> <span class="text-xs font-normal text-stone-500">（2人以上）</span></label>
                 <div data-f="memberList" class="space-y-2 w-full md:w-2/3">${members.map(memberRowHTML).join('')}</div>
-                <button type="button" data-f="addMember" class="text-xs text-[#7B2C3A] font-bold border border-[#7B2C3A] bg-white px-3 py-1.5 rounded-sm hover:bg-[#7B2C3A] hover:text-white transition mt-2">${svgPlus} メンバーを追加</button>
+                <button type="button" data-f="addMember" class="text-xs text-[#7B2C3A] font-bold border border-[#7B2C3A] bg-white px-3 py-1.5 rounded-md hover:bg-[#7B2C3A] hover:text-white transition mt-2">${svgPlus} メンバーを追加</button>
             </div>
 
             <div>
@@ -44,7 +44,7 @@ export function warikanFormHTML(ev = {}, { includePin = false } = {}) {
             <div class="border-t border-stone-200 pt-4 mt-4">
                 <label class="block font-bold mb-1 text-[#7B2C3A]">管理用パスワード（数字4桁） <span class="text-[#7B2C3A]">*</span></label>
                 <p class="text-xs text-stone-500 mb-2">※名前・メンバーの編集や削除時に必要になります。作成した端末では入力を省略できます（削除時は毎回必要）。</p>
-                <input type="text" inputmode="numeric" pattern="[0-9]*" data-f="pin" name="${randomName()}" maxlength="4" autocomplete="new-password" class="w-1/2 md:w-1/3 border border-stone-300 rounded-sm p-2 text-base focus:outline-none focus:border-[#7B2C3A] tracking-widest bg-white transition text-center">
+                <input type="text" inputmode="numeric" pattern="[0-9]*" data-f="pin" name="${randomName()}" maxlength="4" autocomplete="new-password" class="w-1/2 md:w-1/3 border border-stone-300 rounded-md p-2 text-base focus:outline-none focus:border-[#7B2C3A] tracking-widest bg-white transition text-center">
             </div>
             ` : ''}
 

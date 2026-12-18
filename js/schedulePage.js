@@ -4,11 +4,13 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 import { db } from './firebase.js';
 import {
-    escapeHTML, randomName, formatDateDisplay, formatDateJa, formatCandidate, weekdayJa, isDeadlinePassed, computeExpireAt, RETENTION_DAYS, APP_ROOT,
+    escapeHTML, randomName, formatDateDisplay, formatDateJa, formatCandidate, weekdayJa, formatDateWithWeekday, isDeadlinePassed, computeExpireAt, RETENTION_DAYS, APP_ROOT,
 } from './utils.js';
 import { showModal, showManualCopy, svgEdit, svgMaru, svgSankaku, svgBatsu } from './ui.js';
 import { lineShareUrl } from './share.js';
-import { calendarSectionHTML, setupCalendarButtons, setupCopyButton, btnSm } from './pageParts.js';
+import {
+    calendarSectionHTML, setupCalendarButtons, setupCopyButton, pageHeaderHTML, infoListHTML, shareBarHTML, descriptionHTML,
+} from './pageParts.js';
 import { scheduleFormHTML, setupScheduleForm, readScheduleForm } from './scheduleForm.js';
 import { setupDeleteButton } from './admin.js';
 
@@ -17,12 +19,12 @@ const SYMBOLS = { o: svgMaru, t: svgSankaku, x: svgBatsu };
 // 表の中の記号：〇を目立たせ、△と×は薄くする（〇の多い日が一目でわかるように）
 const TABLE_SYMBOLS = {
     o: svgMaru.replace('w-4 h-4', 'w-5 h-5 md:w-6 md:h-6'),
-    t: svgSankaku.replace('w-4 h-4', 'w-5 h-5 md:w-6 md:h-6').replace('text-amber-500', 'text-amber-500 opacity-50'),
+    t: svgSankaku.replace('w-4 h-4', 'w-5 h-5 md:w-6 md:h-6').replace('text-amber-600', 'text-amber-600 opacity-50'),
     x: svgBatsu.replace('w-4 h-4', 'w-5 h-5 md:w-6 md:h-6').replace('text-rose-600', 'text-stone-300'),
 };
 const TO_RSVP_STATUS = { o: '〇', t: '△', x: '×' };
 
-const ansBtnBase = "ans-btn w-10 h-9 md:w-11 flex items-center justify-center rounded-sm border-2 transition";
+const ansBtnBase = "ans-btn w-10 h-9 md:w-11 flex items-center justify-center rounded-md border-2 transition";
 const ansBtnOff = "border-stone-200 bg-white hover:border-stone-400";
 const ansBtnOn = "border-[#7B2C3A] bg-[#F4F1EA]";
 
@@ -67,17 +69,11 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
     appDiv.classList.add('lg:max-w-none');
 
     const deadlineHTML = eventData.deadline
-        ? `${escapeHTML(formatDateDisplay(eventData.deadline))} 23:59まで${isClosed() ? ' <span class="ml-1 text-xs font-bold text-white bg-stone-500 px-1.5 py-0.5 rounded-sm">締切済み</span>' : ''}`
-        : '無期限';
-
-    const infoRow = (label, content) => `
-        <div class="flex flex-col md:flex-row md:items-center">
-            <span class="font-bold w-20 text-stone-500 shrink-0">${label}</span>
-            <span class="min-w-0">${content}</span>
-        </div>`;
+        ? `回答締切 ${escapeHTML(formatDateWithWeekday(eventData.deadline))} 23:59${isClosed() ? ' <span class="ml-1 text-xs font-bold text-white bg-stone-600 px-1.5 py-0.5 rounded-md">締切済み</span>' : ''}`
+        : '回答締切なし';
 
     const decidedHTML = decided ? `
-        <div class="mb-6 p-3 md:p-4 bg-white border-2 border-[#7B2C3A] rounded-sm shadow-sm">
+        <div class="mb-6 p-3 md:p-4 bg-white border-2 border-[#7B2C3A] rounded-md shadow-sm">
             <div class="text-xs font-bold text-[#7B2C3A] tracking-wider">日程が決まりました</div>
             <div class="text-lg md:text-xl font-bold text-stone-800 mt-0.5">${escapeHTML(formatCandidate(decided, { long: true }))}</div>
             <div class="mt-3 text-xs">${calendarSectionHTML(eventData, id, eventUrl)}</div>
@@ -87,7 +83,7 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
                     <span class="text-stone-500">（この日に〇 → 参加、△ → 未定、× → 欠席。参加費・お店・集金チェックも使えるようになります）</span>
                 </p>
                 <div class="flex flex-wrap items-center gap-2">
-                    <button id="toRsvpBtn" type="button" class="bg-[#7B2C3A] text-white text-xs md:text-sm font-bold px-4 py-2 rounded-sm shadow-sm hover:bg-[#5A1F29] transition disabled:opacity-60">出欠確認に切り替える（幹事用）</button>
+                    <button id="toRsvpBtn" type="button" class="bg-[#7B2C3A] text-white text-xs md:text-sm font-bold px-4 py-2 rounded-md shadow-sm hover:bg-[#5A1F29] transition disabled:opacity-60">出欠確認に切り替える（幹事用）</button>
                     <button id="undoDecideBtn" type="button" class="text-xs text-stone-500 hover:text-[#7B2C3A] underline underline-offset-2 transition px-1">決定を取り消す</button>
                 </div>
             </div>
@@ -95,56 +91,49 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
 
     appDiv.innerHTML = `
         <div id="eventDisplayArea" class="mb-5 relative">
-            <div class="flex justify-end mb-1">
-                <div class="flex items-center gap-1.5 flex-wrap justify-end">
-                    <a href="${escapeHTML(lineShareUrl(eventData.name || '', eventUrl, '日程の回答はこちらから'))}" target="_blank" rel="noopener noreferrer" class="${btnSm} bg-[#06C755] text-white border-[#06C755] hover:bg-[#05a948]">LINEで送る</a>
-                    <button id="copyBtn" type="button" class="${btnSm} bg-stone-200 text-stone-700 border-stone-300 hover:bg-stone-300">URLをコピー</button>
-                    <button id="editEventBtn" type="button" class="text-[10px] md:text-xs text-stone-500 hover:text-[#7B2C3A] flex items-center transition bg-transparent px-1 py-1 whitespace-nowrap">${svgEdit} 編集</button>
-                </div>
-            </div>
+            ${pageHeaderHTML({ typeLabel: '日程調整', title: eventData.name, date: decided ? decided.date : '' })}
 
-            <div class="mb-1"><span class="inline-block text-[10px] md:text-xs font-bold text-[#7B2C3A] border border-[#7B2C3A] px-1.5 py-0.5 rounded-sm tracking-wider">日程調整</span></div>
-            <h1 class="text-xl md:text-2xl font-bold text-stone-800 mb-4 pb-2 border-b-2 border-[#7B2C3A] break-words w-full">${escapeHTML(eventData.name)}</h1>
+            ${infoListHTML([
+                { icon: 'calendar', label: '候補日', html: decided ? escapeHTML(`${formatCandidate(decided, { long: true })} に決定`) : `候補日 ${candidates.length}件から調整中` },
+                eventData.location && { icon: 'place', label: '場所', html: escapeHTML(eventData.location) },
+                { icon: 'deadline', label: '回答締切', html: deadlineHTML, muted: !eventData.deadline },
+            ])}
 
-            <div class="space-y-2 mb-4 text-sm text-stone-700 leading-relaxed px-1">
-                ${eventData.location ? infoRow('場所', escapeHTML(eventData.location)) : ''}
-                ${infoRow('回答締切', deadlineHTML)}
-            </div>
+            ${descriptionHTML(eventData.description)}
 
-            ${eventData.description
-                ? `<div class="bg-[#F4F1EA] p-4 text-sm text-stone-700 leading-loose whitespace-pre-wrap break-words rounded-sm border border-stone-200 mb-4">${escapeHTML(eventData.description)}</div>` : ''}
+            ${shareBarHTML(lineShareUrl(eventData.name || '', eventUrl, '日程の回答はこちらから'))}
 
             ${decidedHTML}
         </div>
 
-        <form id="eventEditArea" autocomplete="off" onsubmit="return false;" class="mb-8 hidden bg-[#F4F1EA] p-3 md:p-5 border border-stone-200 rounded-sm w-full overflow-hidden"></form>
+        <form id="eventEditArea" autocomplete="off" onsubmit="return false;" class="mb-8 hidden bg-[#F4F1EA] p-3 md:p-5 border border-stone-200 rounded-md w-full overflow-hidden"></form>
 
         <div id="answerArea" class="mb-5 text-center">
-            <button id="toggleAnswerBtn" type="button" class="bg-[#7B2C3A] text-white text-sm font-bold px-8 py-3 rounded-sm shadow-md hover:bg-[#5A1F29] transition tracking-widest">＋ 日程を回答する</button>
-            <p id="closedNotice" class="hidden text-sm font-bold text-stone-500 bg-stone-100 border border-stone-200 rounded-sm py-3">回答は締め切られました</p>
+            <button id="toggleAnswerBtn" type="button" class="block w-full md:w-auto md:min-w-[20rem] mx-auto bg-[#7B2C3A] text-white text-base font-bold px-8 py-3.5 rounded-md shadow-md hover:bg-[#5A1F29] transition tracking-widest">日程を回答する</button>
+            <p id="closedNotice" class="hidden text-sm font-bold text-stone-500 bg-stone-100 border border-stone-200 rounded-md py-3">回答は締め切られました</p>
         </div>
-        <form id="answerForm" autocomplete="off" onsubmit="return false;" class="mb-8 bg-[#F4F1EA] p-3 md:p-4 border border-stone-200 rounded-sm hidden"></form>
+        <form id="answerForm" autocomplete="off" onsubmit="return false;" class="mb-8 bg-[#F4F1EA] p-3 md:p-4 border border-stone-200 rounded-md hidden"></form>
 
         <div class="mb-2 border-b-2 border-stone-300 pb-2 flex items-end justify-between gap-3">
             <h2 class="text-base md:text-lg font-bold text-stone-800 tracking-wider pl-1">回答状況</h2>
             <span id="answerCount" class="text-xs md:text-sm font-bold text-stone-500"></span>
         </div>
-        <p class="text-[10px] text-stone-400 mb-1 pl-1 leading-snug">※名前を押すと、その人の回答を修正できます。<span class="bg-emerald-50 border border-emerald-100 px-1">色付きの日程</span>は〇が一番多い日程です。表に入りきらないときは、横にスクロールできます。</p>
-        <div id="tableContainer" class="bg-white border border-stone-200 rounded-sm shadow-sm overflow-x-auto overscroll-x-none">
-            <div class="text-center text-stone-400 text-xs py-6">読み込み中...</div>
+        <p class="text-xs text-stone-500 mb-1 pl-1 leading-snug">※名前を押すと、その人の回答を修正できます。<span class="bg-emerald-50 border border-emerald-100 px-1">色付きの日程</span>は〇が一番多い日程です。表に入りきらないときは、横にスクロールできます。</p>
+        <div id="tableContainer" class="bg-white border border-stone-200 rounded-md shadow-sm overflow-x-auto overscroll-x-none">
+            <div class="text-center text-stone-500 text-xs py-6">読み込み中...</div>
         </div>
 
         <div class="mt-4 text-center">
-            <button id="decideBtn" type="button" class="text-xs font-bold text-[#7B2C3A] border border-[#7B2C3A] bg-white px-4 py-2 rounded-sm hover:bg-[#7B2C3A] hover:text-white transition">${decided ? '決定した日程を変更する（幹事用）' : '日程を決定する（幹事用）'}</button>
+            <button id="decideBtn" type="button" class="text-xs font-bold text-[#7B2C3A] border border-[#7B2C3A] bg-white px-4 py-2 rounded-md hover:bg-[#7B2C3A] hover:text-white transition">${decided ? '決定した日程を変更する（幹事用）' : '日程を決定する（幹事用）'}</button>
         </div>
 
         <div class="mt-10 pt-6 border-t border-stone-200 flex flex-col items-center gap-4">
-            <p class="text-[10px] md:text-xs text-stone-500 text-center leading-relaxed">
+            <p class="text-xs text-stone-500 text-center leading-relaxed">
                 この日程調整は <span class="font-bold">${escapeHTML(formatDateJa(expireAt))}</span> 以降に、回答も含めて自動で削除されます。<br>
-                <span class="text-stone-400">（最後の候補日から${RETENTION_DAYS}日後）</span>
+                <span class="text-stone-500">（最後の候補日から${RETENTION_DAYS}日後）</span>
             </p>
             <a href="${APP_ROOT}" target="_blank" rel="noopener noreferrer" class="text-xs text-stone-500 hover:text-[#7B2C3A] font-bold transition">別のイベントを新しく作る</a>
-            <button id="deleteEventBtn" type="button" class="text-[10px] text-stone-400 hover:text-red-500 transition">この日程調整を完全に削除する</button>
+            <button id="deleteEventBtn" type="button" class="text-xs text-stone-500 hover:text-red-500 transition">この日程調整を完全に削除する</button>
         </div>
     `;
 
@@ -163,7 +152,7 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
         answerForm.classList.add('hidden');
         answerForm.innerHTML = '';
         editingId = null;
-        toggleAnswerBtn.textContent = "＋ 日程を回答する";
+        toggleAnswerBtn.textContent = "日程を回答する";
     }
 
     function openAnswerForm(answer = null) {
@@ -173,11 +162,11 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
             <div class="space-y-3 text-sm max-w-xl mx-auto">
                 ${answer ? `<p class="text-xs font-bold text-[#7B2C3A]">「${escapeHTML(displayName(answer))}」さんの回答を修正</p>` : ''}
                 <div class="grid grid-cols-2 gap-3">
-                    <input type="text" id="ansLastName" name="${randomName()}" autocomplete="new-password" maxlength="100" class="w-full border border-stone-300 p-2 text-base focus:outline-none focus:border-[#7B2C3A] bg-white rounded-sm" placeholder="姓" value="${escapeHTML(answer ? splitName(answer).lastName : '')}">
-                    <input type="text" id="ansFirstName" name="${randomName()}" autocomplete="new-password" maxlength="100" class="w-full border border-stone-300 p-2 text-base focus:outline-none focus:border-[#7B2C3A] bg-white rounded-sm" placeholder="名" value="${escapeHTML(answer ? splitName(answer).firstName : '')}">
+                    <input type="text" id="ansLastName" name="${randomName()}" autocomplete="new-password" maxlength="100" class="w-full border border-stone-300 p-2 text-base focus:outline-none focus:border-[#7B2C3A] bg-white rounded-md" placeholder="姓" value="${escapeHTML(answer ? splitName(answer).lastName : '')}">
+                    <input type="text" id="ansFirstName" name="${randomName()}" autocomplete="new-password" maxlength="100" class="w-full border border-stone-300 p-2 text-base focus:outline-none focus:border-[#7B2C3A] bg-white rounded-md" placeholder="名" value="${escapeHTML(answer ? splitName(answer).firstName : '')}">
                 </div>
-                <p class="text-[10px] text-stone-400 -mt-1">※〇△×は未選択のままでも登録できます（幹事がまとめて名前を追加する場合など）。</p>
-                <div class="bg-white border border-stone-200 rounded-sm divide-y divide-stone-100">
+                <p class="text-xs text-stone-500 -mt-1">※〇△×は未選択のままでも登録できます（幹事がまとめて名前を追加する場合など）。</p>
+                <div class="bg-white border border-stone-200 rounded-md divide-y divide-stone-100">
                     ${candidates.map((c) => `
                         <div class="flex items-center justify-between gap-2 px-2 py-1.5" data-cand="${escapeHTML(c.id)}" data-value="${escapeHTML(values[c.id] || '')}">
                             <span class="font-bold text-stone-700 text-sm">${escapeHTML(formatCandidate(c))}</span>
@@ -186,12 +175,12 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
                             </div>
                         </div>`).join('')}
                 </div>
-                <input type="text" id="ansComment" name="${randomName()}" autocomplete="new-password" maxlength="1000" class="w-full border border-stone-300 p-2 text-base focus:outline-none focus:border-[#7B2C3A] bg-white rounded-sm" placeholder="コメント（任意）" value="${escapeHTML(answer ? answer.comment || '' : '')}">
+                <input type="text" id="ansComment" name="${randomName()}" autocomplete="new-password" maxlength="1000" class="w-full border border-stone-300 p-2 text-base focus:outline-none focus:border-[#7B2C3A] bg-white rounded-md" placeholder="コメント（任意）" value="${escapeHTML(answer ? answer.comment || '' : '')}">
                 <div class="flex gap-2">
-                    <button id="ansSubmitBtn" type="button" class="flex-1 bg-[#7B2C3A] text-white font-bold py-2.5 rounded-sm hover:bg-[#5A1F29] transition shadow-sm disabled:opacity-60">${answer ? '修正を保存する' : '回答する'}</button>
-                    <button id="ansCancelBtn" type="button" class="bg-stone-300 px-4 py-2.5 rounded-sm font-bold text-stone-700 hover:bg-stone-400 transition">キャンセル</button>
+                    <button id="ansSubmitBtn" type="button" class="flex-1 bg-[#7B2C3A] text-white font-bold py-2.5 rounded-md hover:bg-[#5A1F29] transition shadow-sm disabled:opacity-60">${answer ? '修正を保存する' : '回答する'}</button>
+                    <button id="ansCancelBtn" type="button" class="bg-stone-300 px-4 py-2.5 rounded-md font-bold text-stone-700 hover:bg-stone-400 transition">キャンセル</button>
                 </div>
-                ${answer ? `<div class="text-right"><button id="ansDeleteBtn" type="button" class="text-[10px] text-stone-400 hover:text-red-500 transition">この回答を削除する（幹事用）</button></div>` : ''}
+                ${answer ? `<div class="text-right"><button id="ansDeleteBtn" type="button" class="text-xs text-stone-500 hover:text-red-500 transition">この回答を削除する（幹事用）</button></div>` : ''}
             </div>`;
         answerForm.classList.remove('hidden');
         toggleAnswerBtn.textContent = "－ 閉じる";
@@ -300,8 +289,8 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
         const header = `
             <tr>
                 <th class="${th} ${fixed[0]}">日程</th>
-                <th class="${th} ${fixed[1]}">${svgMaru.replace('text-emerald-600', 'text-stone-500')}</th>
-                <th class="${th} ${fixed[2]}">${svgSankaku.replace('text-amber-500', 'text-stone-500')}</th>
+                <th class="${th} ${fixed[1]}">${svgMaru.replace('text-emerald-700', 'text-stone-500')}</th>
+                <th class="${th} ${fixed[2]}">${svgSankaku.replace('text-amber-600', 'text-stone-500')}</th>
                 <th class="${th} ${fixed[3]}">${svgBatsu.replace('text-rose-600', 'text-stone-500')}</th>
                 ${answers.map((a) => `
                     <th class="${th} ${nameCol(a)}">
@@ -309,7 +298,7 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
                     </th>`).join('')}
             </tr>`;
 
-        const count = (n) => `${n}<span class="text-[9px] md:text-[10px] ml-px">人</span>`;
+        const count = (n) => `${n}<span class="text-xs ml-px">人</span>`;
 
         const rows = candidates.map((c, i) => {
             const s = stats[i];
@@ -322,8 +311,8 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
                     <td class="${td} ${fixed[0]} ${rowBg} font-bold text-stone-700 leading-tight">
                         <div class="whitespace-nowrap">${m}/${d}(${escapeHTML(weekdayJa(c.date))})</div>
                         ${c.startTime ? `<div class="whitespace-nowrap">${escapeHTML(c.startTime)}〜</div>` : ''}
-                        ${isDecided ? '<div class="mt-0.5"><span class="text-[10px] text-white bg-[#7B2C3A] px-1 rounded-sm">決定</span></div>' : ''}
-                        ${decideMode ? `<button type="button" data-decide="${escapeHTML(c.id)}" class="mt-1 text-[10px] md:text-xs font-bold text-white bg-[#7B2C3A] hover:bg-[#5A1F29] px-1.5 py-0.5 rounded-sm transition whitespace-nowrap">この日に決定</button>` : ''}
+                        ${isDecided ? '<div class="mt-0.5"><span class="text-xs text-white bg-[#7B2C3A] px-1 rounded-md">決定</span></div>' : ''}
+                        ${decideMode ? `<button type="button" data-decide="${escapeHTML(c.id)}" class="mt-1 text-xs font-bold text-white bg-[#7B2C3A] hover:bg-[#5A1F29] px-1.5 py-0.5 rounded-md transition whitespace-nowrap">この日に決定</button>` : ''}
                     </td>
                     <td class="${td} ${fixed[1]} ${rowBg} text-stone-700 ${isBest ? 'font-bold' : ''}">${count(s.o)}</td>
                     <td class="${td} ${fixed[2]} ${rowBg} text-stone-700">${count(s.t)}</td>
@@ -345,7 +334,7 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
                 <td class="${td} ${fixed[3]} bg-white"></td>
                 ${answers.map((a) => `
                     <td class="${td} bg-white ${nameCol(a)}">
-                        ${a.comment ? `<button type="button" data-comment="${escapeHTML(a.id)}" class="w-full text-[10px] md:text-xs text-stone-600 leading-snug line-clamp-5 break-all text-center">${escapeHTML(a.comment)}</button>` : ''}
+                        ${a.comment ? `<button type="button" data-comment="${escapeHTML(a.id)}" class="w-full text-xs text-stone-600 leading-snug line-clamp-5 break-all text-center">${escapeHTML(a.comment)}</button>` : ''}
                     </td>`).join('')}
             </tr>` : '';
 
@@ -368,17 +357,17 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
                             <th class="${mHead} min-w-[4.5rem] font-normal leading-tight">
                                 <div class="whitespace-nowrap">${m}/${d}(${escapeHTML(weekdayJa(c.date))})</div>
                                 ${c.startTime ? `<div class="whitespace-nowrap">${escapeHTML(c.startTime)}〜</div>` : ''}
-                                ${isDecided ? '<div class="mt-0.5"><span class="text-[10px] font-bold text-white bg-[#7B2C3A] px-1 rounded-sm">決定</span></div>' : ''}
-                                ${decideMode ? `<button type="button" data-decide="${escapeHTML(c.id)}" class="mt-1 text-[10px] font-bold text-[#7B2C3A] bg-white border border-[#7B2C3A] hover:bg-[#7B2C3A] hover:text-white px-1.5 py-0.5 rounded-sm transition whitespace-nowrap">決定する</button>` : ''}
+                                ${isDecided ? '<div class="mt-0.5"><span class="text-xs font-bold text-white bg-[#7B2C3A] px-1 rounded-md">決定</span></div>' : ''}
+                                ${decideMode ? `<button type="button" data-decide="${escapeHTML(c.id)}" class="mt-1 text-xs font-bold text-[#7B2C3A] bg-white border border-[#7B2C3A] hover:bg-[#7B2C3A] hover:text-white px-1.5 py-0.5 rounded-md transition whitespace-nowrap">決定する</button>` : ''}
                             </th>`;
                         }).join('')}
                     </tr>
                     <tr>
-                        <th class="${mHead} ${mName} font-normal text-[10px]">集計</th>
+                        <th class="${mHead} ${mName} font-normal text-xs">集計</th>
                         ${candidates.map((c, i) => `
                             <th class="${cell} px-1 py-1 ${colBg(c, i)} font-normal leading-tight">
                                 <div class="font-bold text-emerald-700 whitespace-nowrap">〇${stats[i].o}</div>
-                                <div class="text-[10px] text-stone-400 whitespace-nowrap">△${stats[i].t} ×${stats[i].x}</div>
+                                <div class="text-xs text-stone-500 whitespace-nowrap">△${stats[i].t} ×${stats[i].x}</div>
                             </th>`).join('')}
                     </tr>
                 </thead>
@@ -387,7 +376,7 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
                         <tr>
                             <td class="${td} ${mName} bg-[#F4F1EA]">
                                 <button type="button" data-edit="${escapeHTML(a.id)}" class="w-full line-clamp-2 break-all leading-snug font-bold text-[#7B2C3A] ${open ? 'hover:underline underline-offset-2' : 'cursor-default'}" title="${escapeHTML(displayName(a))}">${escapeHTML(displayName(a))}</button>
-                                ${a.comment ? `<button type="button" data-comment="${escapeHTML(a.id)}" class="w-full mt-0.5 text-[10px] text-stone-500 leading-snug line-clamp-2 break-all">${escapeHTML(a.comment)}</button>` : ''}
+                                ${a.comment ? `<button type="button" data-comment="${escapeHTML(a.id)}" class="w-full mt-0.5 text-xs text-stone-500 leading-snug line-clamp-2 break-all">${escapeHTML(a.comment)}</button>` : ''}
                             </td>
                             ${candidates.map((c, i) => {
                                 const v = (a.answers || {})[c.id];
@@ -403,7 +392,7 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
                 <thead>${header}</thead>
                 <tbody>${rows}${commentRow}</tbody>
             </table>
-            ${answers.length === 0 ? '<div class="text-center text-stone-400 text-xs py-4 border-t border-stone-200">まだ回答がありません</div>' : ''}`;
+            ${answers.length === 0 ? '<div class="text-center text-stone-500 text-xs py-4 border-t border-stone-200">まだ回答がありません</div>' : ''}`;
 
         tableContainer.querySelectorAll('[data-comment]').forEach((btn) => {
             btn.addEventListener('click', () => {
@@ -565,8 +554,8 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
             ${scheduleFormHTML(eventData)}
             <p class="text-xs text-stone-500 mt-3">※候補日を削除すると、その日への回答は表示されなくなります。</p>
             <div class="flex gap-2 pt-4 w-full min-w-0">
-                <button id="saveEditBtn" type="button" class="flex-1 bg-[#7B2C3A] text-white font-bold py-2.5 rounded-sm hover:bg-[#5A1F29] transition disabled:opacity-60">保存する</button>
-                <button id="cancelEditBtn" type="button" class="bg-stone-300 px-4 py-2.5 rounded-sm font-bold text-stone-700 hover:bg-stone-400 transition">キャンセル</button>
+                <button id="saveEditBtn" type="button" class="flex-1 bg-[#7B2C3A] text-white font-bold py-2.5 rounded-md hover:bg-[#5A1F29] transition disabled:opacity-60">保存する</button>
+                <button id="cancelEditBtn" type="button" class="bg-stone-300 px-4 py-2.5 rounded-md font-bold text-stone-700 hover:bg-stone-400 transition">キャンセル</button>
             </div>`;
         setupScheduleForm(editArea);
         document.getElementById('cancelEditBtn').addEventListener('click', () => {

@@ -7,6 +7,10 @@
     <title>日程調整ツール｜登録不要・無料、決まったらそのまま出欠確認へ</title>
     <meta name="description" content="登録不要・無料の日程調整ツール。候補日を並べてURLをLINEで送るだけで、みんなが〇△×で回答できます。〇が一番多い日がひと目でわかり、日程が決まったらボタンひとつで出欠確認のページに切り替え。回答した人はそのまま名簿になります。">
     <link rel="canonical" href="https://rsvp.hrby.jp.net/schedule/">
+    <!-- 文字（Zen Maru Gothic・Google Fonts） -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700&display=swap">
     <link rel="stylesheet" href="/styles.css">
 
     <!-- ブラウザのタブ用（SVG に対応していないブラウザは PNG を使う） -->
@@ -144,8 +148,8 @@
     ]
     </script>
 </head>
-<body class="bg-[#EFECE6] min-h-screen text-[#333333] font-sans" data-mode="schedule">
-    <div id="pageWrap" class="max-w-2xl mx-auto pt-10 px-4 pb-4">
+<body class="bg-[#EFECE6] min-h-screen text-[#2B2523] font-sans antialiased" data-mode="schedule">
+    <div id="pageWrap" class="max-w-2xl mx-auto pt-4 md:pt-10 px-3 md:px-4 pb-4">
         <div id="app" class="bg-white p-6 md:p-8 rounded-xl shadow-lg border border-gray-100">
             <div class="text-center text-gray-500">読み込み中...</div>
         </div>
@@ -199,7 +203,7 @@
             <li><a href="/articles/kanji-checklist/"><b>忘年会・新年会の幹事のやることリスト｜いつまでに何をするか時期別に解説</b></a></li>
             <li><a href="/articles/line-attendance/"><b>飲み会の出欠確認をLINEで取るコツ｜締切の決め方と角が立たない催促の仕方</b></a></li>
             <li><a href="/articles/warikan-hasuu/"><b>割り勘の端数はどうする？立て替えの精算をもめずに済ませる方法</b></a></li>
-            <li><a href="/articles/"><b>記事一覧を見る →</b></a></li>
+            <li><a href="/articles/"><b>記事一覧を見る</b></a></li>
         </ul>
 
         <h3 class="lp-h3">ほかの機能・ツール</h3>
@@ -225,7 +229,7 @@
             -->
             <a href="https://docs.google.com/forms/d/e/1FAIpQLScCkclOoLyLI-dLPS3wznEDlC-BztXgSoRe7ddxr2Een-SrZw/viewform?usp=pp_url&amp;entry.326907176=%E5%87%BA%E6%AC%A0%E7%A2%BA%E8%AA%8D%E3%83%BB%E6%97%A5%E7%A8%8B%E8%AA%BF%E6%95%B4%E3%83%BB%E5%89%B2%E3%82%8A%E5%8B%98" id="contactLink" target="_blank" rel="noopener" class="footer-link">お問い合わせ</a>
         </nav>
-        <small class="text-stone-400">&copy; <span id="copyrightYear">2026</span> HRBY Tools</small>
+        <small class="text-stone-500">&copy; <span id="copyrightYear">2026</span> HRBY Tools</small>
     </footer>
 
     <!-- ========== プライバシーポリシー（モーダル） ========== -->
@@ -266,6 +270,7 @@
             <ul>
                 <li><b>Google LLC（Firebase）</b>：入力された情報、端末の識別子、IPアドレス等。データの保存および管理者判定のため。（<a href="https://firebase.google.com/support/privacy?hl=ja" target="_blank" rel="noopener">プライバシーとセキュリティ</a>）</li>
                 <li><b>jsDelivr（CDN）</b>：IPアドレス、ブラウザの情報等。画面の部品（プログラム）を読み込むため。（<a href="https://www.jsdelivr.com/terms/privacy-policy-jsdelivr-net" target="_blank" rel="noopener">プライバシーポリシー</a>）</li>
+                <li><b>Google LLC（Google Fonts）</b>：IPアドレス、ブラウザの情報等。画面の文字（フォント）を表示するため。（<a href="https://policies.google.com/privacy?hl=ja" target="_blank" rel="noopener">プライバシーポリシー</a>）</li>
                 <li><b>GitHub, Inc.（GitHub Pages）</b>：IPアドレス、ブラウザの情報等。当サイトのページを配信するため。（<a href="https://docs.github.com/ja/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener">プライバシーステートメント</a>）</li>
                 <li><b>LINEヤフー株式会社</b>：「LINEで送る」を押した場合のみ、イベント名とページのURL。LINE で共有するため。</li>
                 <li><b>Google LLC（Google カレンダー・Google Apps Script）</b>：「Googleカレンダー」「iPhone」を押した場合のみ、イベント名・日時・場所などのイベント情報。カレンダーに予定を追加するため。名簿の情報は送信されません。</li>

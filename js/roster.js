@@ -48,11 +48,11 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed,
     root.innerHTML = `
         <div id="regArea" class="mb-6">
             <div id="myAnswers" class="hidden mb-3"></div>
-            <button id="toggleRegBtn" type="button" class="block w-full md:w-auto md:min-w-[20rem] mx-auto bg-[#7B2C3A] text-white text-base font-bold px-8 py-3.5 rounded-sm shadow-md hover:bg-[#5A1F29] transition tracking-widest">出欠を回答する</button>
-            <p id="closedNotice" class="hidden text-center text-sm font-bold text-stone-600 bg-stone-100 border border-stone-200 rounded-sm py-3">回答は締め切られました</p>
+            <button id="toggleRegBtn" type="button" class="block w-full md:w-auto md:min-w-[20rem] mx-auto bg-[#7B2C3A] text-white text-base font-bold px-8 py-3.5 rounded-md shadow-md hover:bg-[#5A1F29] transition tracking-widest">出欠を回答する</button>
+            <p id="closedNotice" class="hidden text-center text-sm font-bold text-stone-600 bg-stone-100 border border-stone-200 rounded-md py-3">回答は締め切られました</p>
         </div>
 
-        <form id="registrationForm" autocomplete="off" onsubmit="return false;" class="mb-8 bg-[#F4F1EA] p-4 md:p-5 border border-stone-200 rounded-sm hidden scroll-mt-4"></form>
+        <form id="registrationForm" autocomplete="off" onsubmit="return false;" class="mb-8 bg-[#F4F1EA] p-4 md:p-5 border border-stone-200 rounded-md hidden scroll-mt-4"></form>
 
         <div class="mb-3 border-b-2 border-stone-300 pb-2">
             <div class="flex flex-col md:flex-row md:items-end justify-between gap-3">
@@ -63,33 +63,33 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed,
             <div class="mt-3 pt-2 border-t border-stone-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
                 <div class="flex flex-col gap-1 pl-1">
                     <div class="flex items-center gap-3 text-xs md:text-sm text-stone-600 font-bold">
-                        <span class="text-[10px] md:text-xs text-stone-400 font-normal">表示:</span>
+                        <span class="text-xs text-stone-500 font-normal">表示:</span>
                         <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" class="gender-filter accent-[#7B2C3A]" value="男" checked> 男</label>
                         <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" class="gender-filter accent-[#7B2C3A]" value="女" checked> 女</label>
                         <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" class="gender-filter accent-[#7B2C3A]" value="その他" checked> その他</label>
                     </div>
                     ${hasCategories ? `
                     <div class="flex items-center flex-wrap gap-3 mt-1 font-bold text-xs md:text-sm text-stone-600">
-                        <span class="text-[10px] md:text-xs text-stone-400 font-normal">枠:</span>
+                        <span class="text-xs text-stone-500 font-normal">枠:</span>
                         ${categories.map((c) => `
                             <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" class="cat-filter accent-[#7B2C3A]" value="${escapeHTML(c)}" checked> ${escapeHTML(c)}</label>
                         `).join('')}
-                        <label id="uncatFilterLabel" class="hidden flex items-center gap-1 cursor-pointer text-stone-400"><input type="checkbox" class="cat-filter accent-[#7B2C3A]" value="${UNCATEGORIZED}" checked> 未設定</label>
+                        <label id="uncatFilterLabel" class="hidden flex items-center gap-1 cursor-pointer text-stone-500"><input type="checkbox" class="cat-filter accent-[#7B2C3A]" value="${UNCATEGORIZED}" checked> 未設定</label>
                     </div>
                     ` : ''}
                 </div>
 
                 <div class="w-full md:w-56 relative mt-1 md:mt-0">
-                    <input type="text" id="searchName" name="${randomName()}" autocomplete="off" class="w-full border border-stone-300 rounded-sm p-1.5 md:p-2 text-base md:text-sm focus:outline-none focus:border-[#7B2C3A] bg-white transition pr-8" placeholder="名前で検索">
-                    <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-stone-400">${svgSearch}</div>
+                    <input type="text" id="searchName" name="${randomName()}" autocomplete="off" class="w-full border border-stone-300 rounded-md p-1.5 md:p-2 text-base md:text-sm focus:outline-none focus:border-[#7B2C3A] bg-white transition pr-8" placeholder="名前で検索">
+                    <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-stone-500">${svgSearch}</div>
                 </div>
             </div>
         </div>
 
-        <div id="collectArea" class="hidden mb-3 p-2.5 bg-white border border-stone-200 rounded-sm text-xs md:text-sm">
+        <div id="collectArea" class="hidden mb-3 p-2.5 bg-white border border-stone-200 rounded-md text-xs md:text-sm">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div id="collectSummary" class="font-bold text-stone-600"></div>
-                <button id="collectBtn" type="button" class="px-3 py-1.5 text-xs font-bold rounded-sm border border-[#7B2C3A] text-[#7B2C3A] hover:bg-[#7B2C3A] hover:text-white transition whitespace-nowrap">集金チェック（幹事用）</button>
+                <button id="collectBtn" type="button" class="px-3 py-1.5 text-xs font-bold rounded-md border border-[#7B2C3A] text-[#7B2C3A] hover:bg-[#7B2C3A] hover:text-white transition whitespace-nowrap">集金チェック（幹事用）</button>
             </div>
             <label id="unpaidOnlyLabel" class="hidden mt-2 flex items-center gap-1.5 cursor-pointer text-stone-600 font-bold select-none w-fit">
                 <input type="checkbox" id="unpaidOnly" class="accent-[#7B2C3A]"> 参加（〇）で未集金の人だけ表示
@@ -98,8 +98,8 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed,
 
         <p id="editNotice" class="text-xs text-stone-500 mb-1.5 pl-1 leading-snug"></p>
 
-        <form id="rsvpListForm" autocomplete="off" onsubmit="return false;" class="bg-white rounded-sm shadow-sm border border-stone-200 overflow-hidden">
-            <div id="rsvpListContainer" class="w-full"><div class="text-center text-stone-400 text-xs py-6">読み込み中...</div></div>
+        <form id="rsvpListForm" autocomplete="off" onsubmit="return false;" class="bg-white rounded-md shadow-sm border border-stone-200 overflow-hidden">
+            <div id="rsvpListContainer" class="w-full"><div class="text-center text-stone-500 text-xs py-6">読み込み中...</div></div>
         </form>
     `;
 
@@ -137,7 +137,7 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed,
     ];
     const GENDER_CHOICES = ['男', '女', 'その他'];
     const bigIcon = (svg) => svg.replace('w-4 h-4', 'w-6 h-6');
-    const choiceBase = "border-2 rounded-sm transition select-none";
+    const choiceBase = "border-2 rounded-md transition select-none";
     const choiceOff = "border-stone-200 bg-white text-stone-600 hover:border-stone-400";
     const choiceOn = "border-[#7B2C3A] bg-[#FBF3F0] text-[#7B2C3A]";
     let editingId = null;
@@ -161,8 +161,8 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed,
                 <div>
                     <span class="${label}">お名前 <span class="text-[#7B2C3A]">*</span></span>
                     <div class="grid grid-cols-2 gap-3">
-                        <input type="text" id="regLastName" name="${randomName()}" autocomplete="new-password" maxlength="100" class="w-full border border-stone-300 rounded-sm p-2.5 text-base focus:outline-none focus:border-[#7B2C3A] bg-white" placeholder="姓" value="${escapeHTML(data ? data.lastName || '' : '')}">
-                        <input type="text" id="regFirstName" name="${randomName()}" autocomplete="new-password" maxlength="100" class="w-full border border-stone-300 rounded-sm p-2.5 text-base focus:outline-none focus:border-[#7B2C3A] bg-white" placeholder="名" value="${escapeHTML(data ? data.firstName || '' : '')}">
+                        <input type="text" id="regLastName" name="${randomName()}" autocomplete="new-password" maxlength="100" class="w-full border border-stone-300 rounded-md p-2.5 text-base focus:outline-none focus:border-[#7B2C3A] bg-white" placeholder="姓" value="${escapeHTML(data ? data.lastName || '' : '')}">
+                        <input type="text" id="regFirstName" name="${randomName()}" autocomplete="new-password" maxlength="100" class="w-full border border-stone-300 rounded-md p-2.5 text-base focus:outline-none focus:border-[#7B2C3A] bg-white" placeholder="名" value="${escapeHTML(data ? data.firstName || '' : '')}">
                     </div>
                 </div>
                 <div>
@@ -184,17 +184,17 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed,
                 ${hasCategories ? `
                 <div>
                     <label for="regCategory" class="${label}">カテゴリー</label>
-                    <select id="regCategory" class="w-full border border-stone-300 p-2.5 text-base focus:outline-none focus:border-[#7B2C3A] bg-white rounded-sm">
+                    <select id="regCategory" class="w-full border border-stone-300 p-2.5 text-base focus:outline-none focus:border-[#7B2C3A] bg-white rounded-md">
                         ${categories.map((c, i) => `<option value="${escapeHTML(c)}" ${(data ? effectiveCategory(data) === c : i === 0) ? 'selected' : ''}>${escapeHTML(c)}</option>`).join('')}
                     </select>
                 </div>` : ''}
                 <div>
                     <label for="regGuestComment" class="${label}">コメント${opt}</label>
-                    <input type="text" id="regGuestComment" name="${randomName()}" autocomplete="new-password" maxlength="1000" class="w-full border border-stone-300 rounded-sm p-2.5 text-base focus:outline-none focus:border-[#7B2C3A] bg-white" placeholder="例：30分ほど遅れます" value="${escapeHTML(data ? data.comment || '' : '')}">
+                    <input type="text" id="regGuestComment" name="${randomName()}" autocomplete="new-password" maxlength="1000" class="w-full border border-stone-300 rounded-md p-2.5 text-base focus:outline-none focus:border-[#7B2C3A] bg-white" placeholder="例：30分ほど遅れます" value="${escapeHTML(data ? data.comment || '' : '')}">
                 </div>
                 <div class="flex gap-2">
-                    <button id="submitBtn" type="button" class="flex-1 bg-[#7B2C3A] text-white text-base font-bold py-3 rounded-sm hover:bg-[#5A1F29] transition shadow-sm disabled:opacity-60">${data ? '変更を保存する' : '回答する'}</button>
-                    <button id="cancelRegBtn" type="button" class="bg-stone-200 px-5 py-3 rounded-sm font-bold text-stone-700 hover:bg-stone-300 transition">閉じる</button>
+                    <button id="submitBtn" type="button" class="flex-1 bg-[#7B2C3A] text-white text-base font-bold py-3 rounded-md hover:bg-[#5A1F29] transition shadow-sm disabled:opacity-60">${data ? '変更を保存する' : '回答する'}</button>
+                    <button id="cancelRegBtn" type="button" class="bg-stone-200 px-5 py-3 rounded-md font-bold text-stone-700 hover:bg-stone-300 transition">閉じる</button>
                 </div>
             </div>`;
         regForm.dataset.status = status;
@@ -252,8 +252,11 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed,
                 await updateDoc(doc(rsvpsRef, editingId), values);
             } else {
                 const maxOrder = rsvpDataList.reduce((m, r) => (typeof r.order === 'number' && r.order > m ? r.order : m), -1);
+                // この端末で最初に回答した人だけを「あなた」にする
+                // （幹事がほかの人の分をまとめて入れても、全員が「あなた」にならないように）
+                const isFirstAnswer = !rsvpDataList.some((d) => mine.has(d.id));
                 const ref = await addDoc(rsvpsRef, { ...values, order: maxOrder + 1, createdAt: serverTimestamp() });
-                rememberMine(ref.id);
+                if (isFirstAnswer && !getAdminMode()) rememberMine(ref.id);
             }
             closeRegForm();
             render();
@@ -294,7 +297,7 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed,
         const labelOf = { '〇': '参加', '△': '未定', '×': '欠席', '-': '未回答' };
         const iconOf = { '〇': svgMaru, '△': svgSankaku, '×': svgBatsu, '-': svgDash };
         myAnswersEl.innerHTML = `
-            <div class="bg-white border-2 border-[#7B2C3A] rounded-sm px-3 py-2.5">
+            <div class="bg-white border-2 border-[#7B2C3A] rounded-md px-3 py-2.5">
                 <p class="text-xs font-bold text-[#7B2C3A] tracking-wider mb-1">あなたの回答</p>
                 <div class="divide-y divide-stone-100">
                 ${list.map((d) => {
@@ -308,7 +311,7 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed,
                             </div>
                             ${d.comment ? `<p class="text-xs text-stone-600 mt-0.5 break-words">${escapeHTML(d.comment)}</p>` : ''}
                         </div>
-                        ${editable ? `<button type="button" data-edit-mine="${d.id}" class="shrink-0 min-h-[44px] px-4 text-sm font-bold text-[#7B2C3A] border border-[#7B2C3A] rounded-sm hover:bg-[#7B2C3A] hover:text-white transition">変更する</button>` : ''}
+                        ${editable ? `<button type="button" data-edit-mine="${d.id}" class="shrink-0 min-h-[44px] px-4 text-sm font-bold text-[#7B2C3A] border border-[#7B2C3A] rounded-md hover:bg-[#7B2C3A] hover:text-white transition">変更する</button>` : ''}
                     </div>`;
                 }).join('')}
                 </div>
@@ -473,7 +476,7 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed,
         const commentWidth = "flex-1 min-w-0";
 
         const headerHtml = `
-            <div class="flex items-stretch w-full bg-[#F4F1EA] border-b border-stone-300 text-[10px] md:text-xs font-bold text-stone-500 text-center">
+            <div class="flex items-stretch w-full bg-[#F4F1EA] border-b border-stone-300 text-xs font-bold text-stone-500 text-center">
                 ${canSort ? `<div class="${dragWidth} border-r border-stone-200 py-1.5 shrink-0"></div>` : ''}
                 ${hasCategories ? `<div class="${catWidth} border-r border-stone-200 py-1.5 flex justify-center items-center">カテゴリ</div>` : ''}
                 <div class="${nameWidth} border-r border-stone-200 py-1.5 flex justify-center items-center">お名前</div>
@@ -542,14 +545,14 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed,
                         + categories.map((c) => `<option value="${escapeHTML(c)}" ${cat === c ? 'selected' : ''}>${escapeHTML(c)}</option>`).join('');
                     catCellHtml = `
                         <div class="${catWidth} ${catBorderTop} border-r border-stone-200 shrink-0 min-w-0 flex items-center">
-                            <select name="${randomName()}" class="cat-dropdown w-full bg-transparent border-b border-transparent hover:border-stone-300 focus:outline-none text-[9px] md:text-xs text-stone-600 truncate cursor-pointer px-0.5" data-id="${data.id}">${opts}</select>
+                            <select name="${randomName()}" class="cat-dropdown w-full bg-transparent border-b border-transparent hover:border-stone-300 focus:outline-none text-xs text-stone-600 truncate cursor-pointer px-0.5" data-id="${data.id}">${opts}</select>
                         </div>
                     `;
                 } else {
                     const label = cat === UNCATEGORIZED ? '<span class="text-stone-300">未設定</span>' : escapeHTML(cat);
                     catCellHtml = `
                         <div class="${catWidth} ${catBorderTop} border-r border-stone-200 shrink-0 px-1 overflow-x-auto hide-scrollbar flex items-center">
-                            <div class="text-[10px] md:text-xs text-stone-500 font-bold whitespace-nowrap">${isFirstOfCategory ? label : ''}</div>
+                            <div class="text-xs text-stone-500 font-bold whitespace-nowrap">${isFirstOfCategory ? label : ''}</div>
                         </div>
                     `;
                 }
@@ -560,9 +563,9 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed,
             if (adminMode) {
                 nameHtml = `
                     <div class="${nameWidth} ${cellBorderTop} border-r border-stone-200 shrink-0 px-1 min-w-0 flex justify-between items-center gap-0.5 md:gap-1">
-                        <input type="text" name="${randomName()}" maxlength="100" class="last-name-input w-[35%] min-w-0 bg-transparent border-b border-transparent hover:border-stone-300 focus:outline-none text-stone-800 font-bold truncate text-[10px] md:text-sm px-0.5" data-id="${data.id}" value="${escapeHTML(data.lastName || '')}" placeholder="姓">
-                        <input type="text" name="${randomName()}" maxlength="100" class="first-name-input w-[35%] min-w-0 bg-transparent border-b border-transparent hover:border-stone-300 focus:outline-none text-stone-800 font-bold truncate text-[10px] md:text-sm px-0.5" data-id="${data.id}" value="${escapeHTML(data.firstName || '')}" placeholder="名">
-                        <select name="${randomName()}" class="gender-dropdown w-[30%] min-w-0 shrink-0 bg-transparent border-b border-transparent hover:border-stone-300 focus:outline-none text-[9px] md:text-xs text-stone-400 cursor-pointer px-0.5 ml-auto" data-id="${data.id}">
+                        <input type="text" name="${randomName()}" maxlength="100" class="last-name-input w-[35%] min-w-0 bg-transparent border-b border-transparent hover:border-stone-300 focus:outline-none text-stone-800 font-bold truncate text-xs md:text-sm px-0.5" data-id="${data.id}" value="${escapeHTML(data.lastName || '')}" placeholder="姓">
+                        <input type="text" name="${randomName()}" maxlength="100" class="first-name-input w-[35%] min-w-0 bg-transparent border-b border-transparent hover:border-stone-300 focus:outline-none text-stone-800 font-bold truncate text-xs md:text-sm px-0.5" data-id="${data.id}" value="${escapeHTML(data.firstName || '')}" placeholder="名">
+                        <select name="${randomName()}" class="gender-dropdown w-[30%] min-w-0 shrink-0 bg-transparent border-b border-transparent hover:border-stone-300 focus:outline-none text-xs text-stone-500 cursor-pointer px-0.5 ml-auto" data-id="${data.id}">
                             <option value="男" ${gender === '男' ? 'selected' : ''}>(男)</option>
                             <option value="女" ${gender === '女' ? 'selected' : ''}>(女)</option>
                             <option value="その他" ${gender === 'その他' ? 'selected' : ''}>(他)</option>
@@ -573,10 +576,10 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed,
                 nameHtml = `
                     <div class="${nameWidth} ${cellBorderTop} border-r border-stone-200 shrink-0 px-1.5 min-w-0 flex justify-between items-center gap-1">
                         <span class="min-w-0 flex items-center gap-1">
-                            ${isMine ? '<span class="shrink-0 text-[10px] font-bold text-white bg-[#7B2C3A] px-1 rounded-sm">あなた</span>' : ''}
+                            ${isMine ? '<span class="shrink-0 text-xs font-bold text-white bg-[#7B2C3A] px-1 rounded-md">あなた</span>' : ''}
                             <span class="font-bold text-stone-800 truncate text-xs md:text-sm">${escapeHTML(fullName(data))}</span>
                         </span>
-                        ${data.gender ? `<span class="text-[10px] md:text-xs text-stone-500 shrink-0">(${escapeHTML(gender)})</span>` : ''}
+                        ${data.gender ? `<span class="text-xs text-stone-500 shrink-0">(${escapeHTML(gender)})</span>` : ''}
                     </div>
                 `;
             }
@@ -603,13 +606,13 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed,
                 if (canCheckPaid) {
                     // 集金チェック中は、マス全体を押してもチェックできるようにする
                     inner = `<label onclick="event.stopPropagation()" class="${collectMode ? 'w-full self-stretch py-1.5' : ''} flex justify-center items-center gap-2 cursor-pointer select-none">
-                        <input type="checkbox" name="${randomName()}" class="paid-checkbox w-5 h-5 accent-emerald-600 cursor-pointer" data-id="${data.id}" ${data.paid ? 'checked' : ''} aria-label="集金済み">
-                        ${collectMode ? `<span class="text-[11px] md:text-sm font-bold ${data.paid ? 'text-emerald-700' : 'text-stone-400'}">${data.paid ? '集金済み' : '未集金'}</span>` : ''}
+                        <input type="checkbox" name="${randomName()}" class="paid-checkbox w-5 h-5 accent-emerald-700 cursor-pointer" data-id="${data.id}" ${data.paid ? 'checked' : ''} aria-label="集金済み">
+                        ${collectMode ? `<span class="text-[13px] md:text-sm font-bold ${data.paid ? 'text-emerald-700' : 'text-stone-500'}">${data.paid ? '集金済み' : '未集金'}</span>` : ''}
                     </label>`;
                 } else if (data.paid) {
-                    inner = `<span class="text-[10px] md:text-xs font-bold text-white bg-emerald-600 px-1 md:px-1.5 py-0.5 rounded-sm">済</span>`;
+                    inner = `<span class="text-xs font-bold text-white bg-emerald-700 px-1 md:px-1.5 py-0.5 rounded-md">済</span>`;
                 } else if (status === '〇') {
-                    inner = `<span class="text-[10px] md:text-xs text-stone-300">未</span>`;
+                    inner = `<span class="text-xs text-stone-500">未</span>`;
                 }
                 paidHtml = `<div class="${paidWidth} ${cellBorderTop} shrink-0 flex justify-center items-center">${inner}</div>`;
             }
@@ -624,7 +627,7 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed,
             const commentHtml = `
                 <div class="${commentWidth} ${cellBorderTop} px-1 overflow-x-auto hide-scrollbar flex items-center">
                     <div class="w-max min-w-full">
-                        <input type="text" name="${randomName()}" maxlength="1000" class="comment-input w-full bg-transparent border-b border-transparent hover:border-stone-300 focus:border-[#7B2C3A] focus:bg-white focus:outline-none text-stone-600 text-[11px] md:text-sm py-1.5 px-1 transition disabled:hover:border-transparent" style="${minW}" data-id="${data.id}" value="${escapeHTML(data.comment || '')}" placeholder="コメント">
+                        <input type="text" name="${randomName()}" maxlength="1000" class="comment-input w-full bg-transparent border-b border-transparent hover:border-stone-300 focus:border-[#7B2C3A] focus:bg-white focus:outline-none text-stone-600 text-[13px] md:text-sm py-1.5 px-1 transition disabled:hover:border-transparent" style="${minW}" data-id="${data.id}" value="${escapeHTML(data.comment || '')}" placeholder="コメント">
                     </div>
                 </div>
             `;
@@ -634,7 +637,7 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed,
         });
 
         if (visibleTotal === 0) {
-            bodyDiv.innerHTML = `<div class="text-center text-stone-400 text-xs py-6">${rsvpDataList.length === 0 ? 'まだ登録がありません' : '該当する人がいません'}</div>`;
+            bodyDiv.innerHTML = `<div class="text-center text-stone-500 text-xs py-6">${rsvpDataList.length === 0 ? 'まだ登録がありません' : '該当する人がいません'}</div>`;
         }
 
         listContainer.innerHTML = headerHtml;
@@ -662,10 +665,10 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed,
         }
 
         summaryArea.innerHTML = `
-            <span class="text-emerald-600">〇 参加 ${counts['〇']}人</span>
-            <span class="text-amber-500">△ 未定 ${counts['△']}人</span>
+            <span class="text-emerald-700">〇 参加 ${counts['〇']}人</span>
+            <span class="text-amber-600">△ 未定 ${counts['△']}人</span>
             <span class="text-rose-600">× 欠席 ${counts['×']}人</span>
-            <span class="text-stone-400 font-normal ml-2">（表示中 ${visibleTotal}人）</span>
+            <span class="text-stone-500 font-normal ml-2">（表示中 ${visibleTotal}人）</span>
         `;
 
         renderCollectArea(showCollect);

@@ -6,15 +6,15 @@ import {
 } from './utils.js';
 import { svgChevron, svgPlus, svgTrash, svgDrag } from './ui.js';
 
-const inputCls = "w-full border border-stone-300 rounded-sm p-2 text-base focus:outline-none focus:border-[#7B2C3A] bg-white transition";
+const inputCls = "w-full border border-stone-300 rounded-md p-2 text-base focus:outline-none focus:border-[#7B2C3A] bg-white transition";
 const labelCls = "block font-bold mb-1 text-stone-700";
 
 function createCategoryInputRow(value = '') {
     const row = document.createElement('div');
-    row.className = "flex items-center gap-1 md:gap-2 category-row bg-white p-1 rounded-sm border border-transparent hover:border-stone-200 transition w-full min-w-0";
+    row.className = "flex items-center gap-1 md:gap-2 category-row bg-white p-1 rounded-md border border-transparent hover:border-stone-200 transition w-full min-w-0";
     row.innerHTML = `
         <span class="drag-handle p-1 shrink-0">${svgDrag}</span>
-        <input type="text" data-original-value="${escapeHTML(value)}" class="cat-input flex-1 min-w-0 border border-stone-300 rounded-sm p-1.5 md:p-2 text-base focus:outline-none focus:border-[#7B2C3A] bg-stone-50 focus:bg-white transition" value="${escapeHTML(value)}" maxlength="50">
+        <input type="text" data-original-value="${escapeHTML(value)}" class="cat-input flex-1 min-w-0 border border-stone-300 rounded-md p-1.5 md:p-2 text-base focus:outline-none focus:border-[#7B2C3A] bg-stone-50 focus:bg-white transition" value="${escapeHTML(value)}" maxlength="50">
         <button type="button" class="cat-del ml-1 p-1 shrink-0" aria-label="この枠を削除">${svgTrash}</button>
     `;
     row.querySelector('.cat-del').addEventListener('click', () => row.remove());
@@ -59,12 +59,12 @@ export function eventFormHTML(ev = {}, { includePin = false } = {}) {
             <div>
                 <label class="${labelCls}">参加費</label>
                 <div class="flex items-center gap-2">
-                    <input type="text" inputmode="numeric" pattern="[0-9]*" data-f="fee" name="${randomName()}" autocomplete="new-password" class="w-1/2 md:w-1/4 border border-stone-300 rounded-sm p-2 text-base focus:outline-none focus:border-[#7B2C3A] bg-white transition text-right" value="${escapeHTML(feeValue)}">
+                    <input type="text" inputmode="numeric" pattern="[0-9]*" data-f="fee" name="${randomName()}" autocomplete="new-password" class="w-1/2 md:w-1/4 border border-stone-300 rounded-md p-2 text-base focus:outline-none focus:border-[#7B2C3A] bg-white transition text-right" value="${escapeHTML(feeValue)}">
                     <span class="text-stone-700 font-bold">円</span>
                 </div>
             </div>
 
-            <div class="bg-[#F4F1EA] p-3 border border-stone-200 rounded-sm space-y-3">
+            <div class="bg-[#F4F1EA] p-3 border border-stone-200 rounded-md space-y-3">
                 <div>
                     <label class="${labelCls}">場所</label>
                     <input type="text" data-f="location" name="${randomName()}" autocomplete="new-password" maxlength="500" class="${inputCls}" value="${escapeHTML(ev.location || '')}">
@@ -79,7 +79,7 @@ export function eventFormHTML(ev = {}, { includePin = false } = {}) {
                 </div>
             </div>
 
-            <div class="bg-white p-3 border border-stone-200 rounded-sm">
+            <div class="bg-white p-3 border border-stone-200 rounded-md">
                 <label class="${labelCls}">回答締切</label>
                 <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
                     <label class="flex items-center gap-1 cursor-pointer text-stone-700 select-none">
@@ -88,18 +88,18 @@ export function eventFormHTML(ev = {}, { includePin = false } = {}) {
                     <label class="flex items-center gap-1 cursor-pointer text-stone-700 select-none">
                         <input type="radio" name="${deadlineGroup}" data-f="deadlineMode" value="date" class="accent-[#7B2C3A]" ${hasDeadline ? 'checked' : ''}> 日付を指定
                     </label>
-                    <input type="date" data-f="deadline" name="${randomName()}" class="appearance-none min-w-0 border border-stone-300 rounded-sm p-1.5 text-base focus:outline-none focus:border-[#7B2C3A] bg-white transition disabled:bg-stone-100 disabled:text-stone-400" value="${escapeHTML(ev.deadline || '')}" ${hasDeadline ? '' : 'disabled'}>
+                    <input type="date" data-f="deadline" name="${randomName()}" class="appearance-none min-w-0 border border-stone-300 rounded-md p-1.5 text-base focus:outline-none focus:border-[#7B2C3A] bg-white transition disabled:bg-stone-100 disabled:text-stone-500" value="${escapeHTML(ev.deadline || '')}" ${hasDeadline ? '' : 'disabled'}>
                 </div>
                 <p class="text-xs text-stone-500 mt-1">※締切日の23:59を過ぎると、出欠の登録・変更ができなくなります（管理者は変更できます）。</p>
             </div>
 
-            <div class="bg-white p-3 border border-stone-200 rounded-sm w-full min-w-0 overflow-hidden">
+            <div class="bg-white p-3 border border-stone-200 rounded-md w-full min-w-0 overflow-hidden">
                 <label class="flex items-center gap-2 cursor-pointer font-bold text-stone-700 select-none">
                     <input type="checkbox" data-f="useCategories" class="accent-[#7B2C3A] w-4 h-4 cursor-pointer" ${hasCategories ? 'checked' : ''}> 名簿にカテゴリーを追加する
                 </label>
                 <div data-f="categoryArea" class="${hasCategories ? '' : 'hidden'} mt-3 space-y-2 pl-1 md:pl-4 border-l-2 border-stone-200 w-full">
                     <div data-f="categoryList" class="space-y-1 w-full md:w-2/3 min-w-0"></div>
-                    <button type="button" data-f="addCategory" class="text-xs text-[#7B2C3A] font-bold border border-[#7B2C3A] px-3 py-1.5 rounded-sm hover:bg-[#7B2C3A] hover:text-white transition mt-1 ml-6 md:ml-8">${svgPlus} 枠を追加</button>
+                    <button type="button" data-f="addCategory" class="text-xs text-[#7B2C3A] font-bold border border-[#7B2C3A] px-3 py-1.5 rounded-md hover:bg-[#7B2C3A] hover:text-white transition mt-1 ml-6 md:ml-8">${svgPlus} 枠を追加</button>
                 </div>
             </div>
 
@@ -112,7 +112,7 @@ export function eventFormHTML(ev = {}, { includePin = false } = {}) {
             <div class="border-t border-stone-200 pt-4 mt-4">
                 <label class="block font-bold mb-1 text-[#7B2C3A]">管理用パスワード（数字4桁） <span class="text-[#7B2C3A]">*</span></label>
                 <p class="text-xs text-stone-500 mb-2">※イベント内容の編集・削除時に必要になります。作成した端末では入力を省略できます。</p>
-                <input type="text" inputmode="numeric" pattern="[0-9]*" data-f="pin" name="${randomName()}" maxlength="4" autocomplete="new-password" class="w-1/2 md:w-1/3 border border-stone-300 rounded-sm p-2 text-base focus:outline-none focus:border-[#7B2C3A] tracking-widest bg-white transition text-center">
+                <input type="text" inputmode="numeric" pattern="[0-9]*" data-f="pin" name="${randomName()}" maxlength="4" autocomplete="new-password" class="w-1/2 md:w-1/3 border border-stone-300 rounded-md p-2 text-base focus:outline-none focus:border-[#7B2C3A] tracking-widest bg-white transition text-center">
             </div>
             ` : ''}
 

@@ -44,7 +44,7 @@ const ctaHTML = (key) => {
     return `<aside class="art-cta">
         <p class="art-cta-title">${esc(c.title)}</p>
         <p>${esc(c.text)}</p>
-        <a href="${c.href}" class="art-cta-btn">${esc(c.button)} →</a>
+        <a href="${c.href}" class="art-cta-btn">${esc(c.button)}</a>
     </aside>`;
 };
 
@@ -73,6 +73,10 @@ function shell({ title, description, path, ogType, jsonLd, main }) {
     <title>${esc(title)}</title>
     <meta name="description" content="${esc(description)}">
     <link rel="canonical" href="${SITE}${path}">
+    <!-- 文字（Zen Maru Gothic・Google Fonts） -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700&display=swap">
     <link rel="stylesheet" href="/styles.css">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
@@ -95,7 +99,7 @@ function shell({ title, description, path, ogType, jsonLd, main }) {
 ${JSON.stringify(jsonLd, null, 2).split('\n').map((l) => `    ${l}`).join('\n')}
     </script>
 </head>
-<body class="bg-[#EFECE6] min-h-screen text-[#333333] font-sans">
+<body class="bg-[#EFECE6] min-h-screen text-[#2B2523] font-sans antialiased">
     <header class="art-site-head">
         <a href="/" class="art-brand"><img src="/favicon.svg" alt="" width="28" height="28">${esc(SITE_NAME)}</a>
         <nav aria-label="メイン"><a href="/">ツール</a><a href="/articles/">記事一覧</a></nav>
@@ -111,7 +115,7 @@ ${main}
             <span class="text-stone-300" aria-hidden="true">|</span>
             <a href="${CONTACT_URL}" target="_blank" rel="noopener" class="footer-link">お問い合わせ</a>
         </nav>
-        <small class="text-stone-400">&copy; 2026 HRBY Tools</small>
+        <small class="text-stone-500">&copy; 2026 HRBY Tools</small>
     </footer>
 </body>
 </html>

@@ -224,7 +224,7 @@ function aboutHTML(p) {
         ${ARTICLES.length ? `<h3 class="lp-h3">幹事に役立つ記事</h3>
         <ul class="lp-links">
             ${ARTICLES.map((a) => `<li><a href="${a.path}"><b>${esc(a.h1)}</b></a></li>`).join('\n            ')}
-            <li><a href="/articles/"><b>記事一覧を見る →</b></a></li>
+            <li><a href="/articles/"><b>記事一覧を見る</b></a></li>
         </ul>
 
         ` : ''}<h3 class="lp-h3">ほかの機能・ツール</h3>

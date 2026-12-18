@@ -6,15 +6,15 @@ import { svgChevron, svgPlus, svgTrash } from './ui.js';
 
 export const MAX_CANDIDATES = 30;
 
-const inputCls = "w-full border border-stone-300 rounded-sm p-2 text-base focus:outline-none focus:border-[#7B2C3A] bg-white transition";
+const inputCls = "w-full border border-stone-300 rounded-md p-2 text-base focus:outline-none focus:border-[#7B2C3A] bg-white transition";
 const labelCls = "block font-bold mb-1 text-stone-700";
 
 function candidateRowHTML(c = {}) {
     return `
         <div class="cand-row flex items-center gap-1.5 md:gap-2 w-full min-w-0" data-id="${escapeHTML(c.id || randomId())}">
-            <input type="date" class="cand-date appearance-none flex-1 min-w-0 border border-stone-300 rounded-sm p-2 text-base focus:outline-none focus:border-[#7B2C3A] bg-white transition" value="${escapeHTML(c.date || '')}" aria-label="候補日">
+            <input type="date" class="cand-date appearance-none flex-1 min-w-0 border border-stone-300 rounded-md p-2 text-base focus:outline-none focus:border-[#7B2C3A] bg-white transition" value="${escapeHTML(c.date || '')}" aria-label="候補日">
             <div class="relative w-[6.5rem] md:w-32 shrink-0">
-                <select class="cand-time appearance-none pr-7 w-full border border-stone-300 rounded-sm p-2 text-base focus:outline-none focus:border-[#7B2C3A] bg-white transition" aria-label="開始時間">${generateTimeOptions(c.startTime || '').replace('>未選択<', '>時間なし<')}</select>
+                <select class="cand-time appearance-none pr-7 w-full border border-stone-300 rounded-md p-2 text-base focus:outline-none focus:border-[#7B2C3A] bg-white transition" aria-label="開始時間">${generateTimeOptions(c.startTime || '').replace('>未選択<', '>時間なし<')}</select>
                 <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-1.5 text-stone-500">${svgChevron}</div>
             </div>
             <button type="button" class="cand-del p-1 shrink-0" aria-label="この候補を削除">${svgTrash}</button>
@@ -34,10 +34,10 @@ export function scheduleFormHTML(ev = {}, { includePin = false } = {}) {
                 <input type="text" data-f="name" name="${randomName()}" autocomplete="new-password" maxlength="200" class="${inputCls}" value="${escapeHTML(ev.name || '')}">
             </div>
 
-            <div class="bg-[#F4F1EA] p-3 border border-stone-200 rounded-sm">
+            <div class="bg-[#F4F1EA] p-3 border border-stone-200 rounded-md">
                 <label class="${labelCls}">候補日 <span class="text-[#7B2C3A]">*</span> <span class="text-xs font-normal text-stone-500">（開始時間は任意）</span></label>
                 <div data-f="candidateList" class="space-y-2 w-full">${candidates.map(candidateRowHTML).join('')}</div>
-                <button type="button" data-f="addCandidate" class="text-xs text-[#7B2C3A] font-bold border border-[#7B2C3A] bg-white px-3 py-1.5 rounded-sm hover:bg-[#7B2C3A] hover:text-white transition mt-2">${svgPlus} 候補日を追加</button>
+                <button type="button" data-f="addCandidate" class="text-xs text-[#7B2C3A] font-bold border border-[#7B2C3A] bg-white px-3 py-1.5 rounded-md hover:bg-[#7B2C3A] hover:text-white transition mt-2">${svgPlus} 候補日を追加</button>
                 <p class="text-xs text-stone-500 mt-1.5">※追加すると、前の候補の翌日・同じ時間が入ります。候補は${MAX_CANDIDATES}個まで。</p>
             </div>
 
@@ -46,7 +46,7 @@ export function scheduleFormHTML(ev = {}, { includePin = false } = {}) {
                 <input type="text" data-f="location" name="${randomName()}" autocomplete="new-password" maxlength="500" class="${inputCls}" value="${escapeHTML(ev.location || '')}">
             </div>
 
-            <div class="bg-white p-3 border border-stone-200 rounded-sm">
+            <div class="bg-white p-3 border border-stone-200 rounded-md">
                 <label class="${labelCls}">回答締切</label>
                 <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
                     <label class="flex items-center gap-1 cursor-pointer text-stone-700 select-none">
@@ -55,7 +55,7 @@ export function scheduleFormHTML(ev = {}, { includePin = false } = {}) {
                     <label class="flex items-center gap-1 cursor-pointer text-stone-700 select-none">
                         <input type="radio" name="${deadlineGroup}" data-f="deadlineMode" value="date" class="accent-[#7B2C3A]" ${hasDeadline ? 'checked' : ''}> 日付を指定
                     </label>
-                    <input type="date" data-f="deadline" name="${randomName()}" class="appearance-none min-w-0 border border-stone-300 rounded-sm p-1.5 text-base focus:outline-none focus:border-[#7B2C3A] bg-white transition disabled:bg-stone-100 disabled:text-stone-400" value="${escapeHTML(ev.deadline || '')}" ${hasDeadline ? '' : 'disabled'}>
+                    <input type="date" data-f="deadline" name="${randomName()}" class="appearance-none min-w-0 border border-stone-300 rounded-md p-1.5 text-base focus:outline-none focus:border-[#7B2C3A] bg-white transition disabled:bg-stone-100 disabled:text-stone-500" value="${escapeHTML(ev.deadline || '')}" ${hasDeadline ? '' : 'disabled'}>
                 </div>
                 <p class="text-xs text-stone-500 mt-1">※締切日の23:59を過ぎると、回答の登録・変更ができなくなります（管理者は変更できます）。</p>
             </div>
@@ -69,7 +69,7 @@ export function scheduleFormHTML(ev = {}, { includePin = false } = {}) {
             <div class="border-t border-stone-200 pt-4 mt-4">
                 <label class="block font-bold mb-1 text-[#7B2C3A]">管理用パスワード（数字4桁） <span class="text-[#7B2C3A]">*</span></label>
                 <p class="text-xs text-stone-500 mb-2">※日程の決定・編集・削除時に必要になります。作成した端末では入力を省略できます。</p>
-                <input type="text" inputmode="numeric" pattern="[0-9]*" data-f="pin" name="${randomName()}" maxlength="4" autocomplete="new-password" class="w-1/2 md:w-1/3 border border-stone-300 rounded-sm p-2 text-base focus:outline-none focus:border-[#7B2C3A] tracking-widest bg-white transition text-center">
+                <input type="text" inputmode="numeric" pattern="[0-9]*" data-f="pin" name="${randomName()}" maxlength="4" autocomplete="new-password" class="w-1/2 md:w-1/3 border border-stone-300 rounded-md p-2 text-base focus:outline-none focus:border-[#7B2C3A] tracking-widest bg-white transition text-center">
             </div>
             ` : ''}
 

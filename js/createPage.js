@@ -48,15 +48,15 @@ export function renderCreateEventPage(appDiv, user) {
         <h1 class="text-xl md:text-2xl font-bold mb-5 text-center text-[#7B2C3A] tracking-wider">新規イベント作成</h1>
         <div class="grid grid-cols-3 gap-1.5 md:gap-2 mb-3 px-1" role="tablist">
             ${Object.entries(MODES).map(([key, m]) => `
-                <button type="button" role="tab" data-mode="${key}" class="mode-tab py-2.5 px-1 md:px-2 rounded-sm border-2 transition text-center">
+                <button type="button" role="tab" data-mode="${key}" class="mode-tab py-2.5 px-1 md:px-2 rounded-md border-2 transition text-center">
                     <span class="block font-bold text-sm md:text-base tracking-wider">${m.label}</span>
-                    <span class="block text-[9px] md:text-xs mt-0.5 opacity-80 leading-tight">${m.sub}</span>
+                    <span class="block text-xs mt-0.5 opacity-80 leading-tight">${m.sub}</span>
                 </button>`).join('')}
         </div>
         <p id="modeNote" class="text-xs text-stone-500 mb-5 px-1 leading-relaxed"></p>
         <form id="createForm" autocomplete="off" onsubmit="return false;" class="px-1"></form>
         <div class="pt-6 pb-6 px-1">
-            <button id="createBtn" type="button" class="w-full bg-[#7B2C3A] text-white font-bold py-3 rounded-sm hover:bg-[#5A1F29] transition shadow-md tracking-wider disabled:opacity-60"></button>
+            <button id="createBtn" type="button" class="w-full bg-[#7B2C3A] text-white font-bold py-3 rounded-md hover:bg-[#5A1F29] transition shadow-md tracking-wider disabled:opacity-60"></button>
         </div>
     `;
 

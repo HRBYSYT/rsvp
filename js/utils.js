@@ -140,3 +140,8 @@ export function parseFeeAmount(fee) {
     const n = parseInt(String(fee || '').replace(/[^0-9]/g, ''), 10);
     return Number.isFinite(n) ? n : 0;
 }
+
+// "2026-12-24" → "2026年12月24日(木)"
+export function formatDateWithWeekday(dateStr) {
+    return dateStr ? `${formatDateDisplay(dateStr)}(${weekdayJa(dateStr)})` : '';
+}

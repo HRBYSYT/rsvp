@@ -5,6 +5,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 {{HEAD}}
+    <!-- 文字（Zen Maru Gothic・Google Fonts） -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700&display=swap">
     <link rel="stylesheet" href="/styles.css">
 
     <!-- ブラウザのタブ用（SVG に対応していないブラウザは PNG を使う） -->
@@ -16,8 +20,8 @@
 
 {{SOCIAL}}
 </head>
-<body class="bg-[#EFECE6] min-h-screen text-[#333333] font-sans" data-mode="{{MODE}}">
-    <div id="pageWrap" class="max-w-2xl mx-auto pt-10 px-4 pb-4">
+<body class="bg-[#EFECE6] min-h-screen text-[#2B2523] font-sans antialiased" data-mode="{{MODE}}">
+    <div id="pageWrap" class="max-w-2xl mx-auto pt-4 md:pt-10 px-3 md:px-4 pb-4">
         <div id="app" class="bg-white p-6 md:p-8 rounded-xl shadow-lg border border-gray-100">
             <div class="text-center text-gray-500">読み込み中...</div>
         </div>
@@ -41,7 +45,7 @@
             -->
             <a href="https://docs.google.com/forms/d/e/1FAIpQLScCkclOoLyLI-dLPS3wznEDlC-BztXgSoRe7ddxr2Een-SrZw/viewform?usp=pp_url&amp;entry.326907176=%E5%87%BA%E6%AC%A0%E7%A2%BA%E8%AA%8D%E3%83%BB%E6%97%A5%E7%A8%8B%E8%AA%BF%E6%95%B4%E3%83%BB%E5%89%B2%E3%82%8A%E5%8B%98" id="contactLink" target="_blank" rel="noopener" class="footer-link">お問い合わせ</a>
         </nav>
-        <small class="text-stone-400">&copy; <span id="copyrightYear">2026</span> HRBY Tools</small>
+        <small class="text-stone-500">&copy; <span id="copyrightYear">2026</span> HRBY Tools</small>
     </footer>
 
     <!-- ========== プライバシーポリシー（モーダル） ========== -->
@@ -82,6 +86,7 @@
             <ul>
                 <li><b>Google LLC（Firebase）</b>：入力された情報、端末の識別子、IPアドレス等。データの保存および管理者判定のため。（<a href="https://firebase.google.com/support/privacy?hl=ja" target="_blank" rel="noopener">プライバシーとセキュリティ</a>）</li>
                 <li><b>jsDelivr（CDN）</b>：IPアドレス、ブラウザの情報等。画面の部品（プログラム）を読み込むため。（<a href="https://www.jsdelivr.com/terms/privacy-policy-jsdelivr-net" target="_blank" rel="noopener">プライバシーポリシー</a>）</li>
+                <li><b>Google LLC（Google Fonts）</b>：IPアドレス、ブラウザの情報等。画面の文字（フォント）を表示するため。（<a href="https://policies.google.com/privacy?hl=ja" target="_blank" rel="noopener">プライバシーポリシー</a>）</li>
                 <li><b>GitHub, Inc.（GitHub Pages）</b>：IPアドレス、ブラウザの情報等。当サイトのページを配信するため。（<a href="https://docs.github.com/ja/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener">プライバシーステートメント</a>）</li>
                 <li><b>LINEヤフー株式会社</b>：「LINEで送る」を押した場合のみ、イベント名とページのURL。LINE で共有するため。</li>
                 <li><b>Google LLC（Google カレンダー・Google Apps Script）</b>：「Googleカレンダー」「iPhone」を押した場合のみ、イベント名・日時・場所などのイベント情報。カレンダーに予定を追加するため。名簿の情報は送信されません。</li>

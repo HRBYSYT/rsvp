@@ -34,5 +34,5 @@ try {
     console.error(e);
     appDiv.innerHTML = `
         <div class="text-center text-rose-500 py-10">接続エラーが発生しました。ページを再読み込みしてください。</div>
-        <p class="text-center text-xs text-stone-400">（管理者の方へ：Firebase の Authentication で「匿名」ログインが有効になっているか確認してください）</p>`;
+        <p class="text-center text-xs text-stone-500">（管理者の方へ：Firebase の Authentication で「匿名」ログインが有効になっているか確認してください）</p>`;
 }
