@@ -144,23 +144,72 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed,
     const choiceOff = "border-stone-200 bg-white text-stone-600 hover:border-stone-400";
     const choiceOn = "border-[#7B2C3A] bg-[#FBF3F0] text-[#7B2C3A]";
     let editingId = null;
+    let claiming = false; // 名簿にある名前を選んで回答中（保存したらその人を「あなた」にする）
 
     function closeRegForm() {
         regForm.classList.add('hidden');
         regForm.innerHTML = '';
+        regForm.dataset.view = '';
         editingId = null;
+        claiming = false;
         updateRegButton();
     }
 
-    function openRegForm(data = null) {
+    // 「名簿にあなたの名前はありますか？」
+    // 幹事が先に名前を入れている場合、新しく追加せずに自分の名前を選んで回答してもらう
+    function openChooser() {
+        editingId = null;
+        claiming = false;
+        const unanswered = rsvpDataList.filter((d) => normalizeStatus(d.status) === '-');
+        const answered = rsvpDataList.filter((d) => normalizeStatus(d.status) !== '-');
+        const chip = (d, muted) => `<button type="button" data-pick="${d.id}" class="pick-chip min-h-[44px] px-3.5 rounded-md border-2 ${muted ? 'border-stone-200 text-stone-600' : 'border-[#E9CFC9] text-[#2B2523]'} bg-white text-sm font-bold hover:border-[#7B2C3A] transition">${escapeHTML(fullName(d))}</button>`;
+        regForm.innerHTML = `
+            <div class="max-w-xl mx-auto">
+                <p class="text-base font-bold text-[#7B2C3A]">名簿にあなたの名前はありますか？</p>
+                <p class="text-sm text-stone-600 mt-1 mb-4">幹事が名前を入れてくれている場合は、自分の名前を選んで回答してください。</p>
+                ${rsvpDataList.length > 15 ? `<input type="text" id="pickSearch" name="${randomName()}" autocomplete="off" class="w-full border border-stone-300 rounded-md p-2.5 text-base mb-3 focus:outline-none focus:border-[#7B2C3A] bg-white" placeholder="名前で探す">` : ''}
+                ${unanswered.length ? `
+                <p class="text-xs font-bold text-stone-600 mb-2">まだ回答していない人</p>
+                <div class="flex flex-wrap gap-2 mb-4">${unanswered.map((d) => chip(d, false)).join('')}</div>` : ''}
+                ${answered.length ? `
+                <p class="text-xs font-bold text-stone-600 mb-2">回答済みの人（変更する場合）</p>
+                <div class="flex flex-wrap gap-2 mb-4">${answered.map((d) => chip(d, true)).join('')}</div>` : ''}
+                <p class="text-xs font-bold text-stone-600 pt-3 mb-2 border-t border-stone-200">名簿に名前がない人</p>
+                <div class="flex gap-2">
+                    <button type="button" id="pickNew" class="flex-1 min-h-[48px] bg-[#7B2C3A] text-white text-base font-bold rounded-md hover:bg-[#5A1F29] transition">新しく回答する</button>
+                    <button type="button" id="pickCancel" class="bg-stone-200 px-5 rounded-md font-bold text-stone-700 hover:bg-stone-300 transition">閉じる</button>
+                </div>
+            </div>`;
+        regForm.dataset.view = 'chooser';
+        regForm.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => {
+            const d = rsvpDataList.find((x) => x.id === b.getAttribute('data-pick'));
+            if (d) openRegForm(d, { claim: true });
+        }));
+        const search = regForm.querySelector('#pickSearch');
+        if (search) {
+            search.addEventListener('input', () => {
+                const q = search.value.trim().toLowerCase();
+                regForm.querySelectorAll('.pick-chip').forEach((b) => { b.classList.toggle('hidden', !!q && !b.textContent.toLowerCase().includes(q)); });
+            });
+        }
+        regForm.querySelector('#pickNew').addEventListener('click', () => openRegForm());
+        regForm.querySelector('#pickCancel').addEventListener('click', closeRegForm);
+        regForm.classList.remove('hidden');
+        updateRegButton();
+        regForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function openRegForm(data = null, { claim = false } = {}) {
         editingId = data ? data.id : null;
+        claiming = claim;
+        regForm.dataset.view = 'form';
         const status = data ? normalizeStatus(data.status) : '';
         const gender = data && GENDER_CHOICES.includes(data.gender) ? data.gender : '';
         const label = "block text-sm font-bold text-stone-700 mb-1.5";
         const opt = '<span class="text-xs font-normal text-stone-500 ml-1">任意</span>';
         regForm.innerHTML = `
             <div class="space-y-5 max-w-xl mx-auto">
-                <p class="text-base font-bold text-[#7B2C3A]">${data ? `${escapeHTML(fullName(data))} さんの回答を変更` : '出欠を回答する'}</p>
+                <p class="text-base font-bold text-[#7B2C3A]">${data ? (claim && normalizeStatus(data.status) === '-' ? `${escapeHTML(fullName(data))} さんの出欠を回答` : `${escapeHTML(fullName(data))} さんの回答を変更`) : '出欠を回答する'}</p>
                 <div>
                     <span class="${label}">お名前 <span class="text-[#7B2C3A]">*</span></span>
                     <div class="grid grid-cols-2 gap-3">
@@ -253,6 +302,8 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed,
         try {
             if (editingId) {
                 await updateDoc(doc(rsvpsRef, editingId), values);
+                // 名簿から自分の名前を選んで回答した → この端末の「あなた」にする
+                if (claiming && !getAdminMode() && !rsvpDataList.some((d) => mine.has(d.id))) rememberMine(editingId);
             } else {
                 const maxOrder = rsvpDataList.reduce((m, r) => (typeof r.order === 'number' && r.order > m ? r.order : m), -1);
                 // この端末で最初に回答した人だけを「あなた」にする
@@ -276,7 +327,7 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed,
     function updateRegButton() {
         const formOpen = !regForm.classList.contains('hidden');
         const hasMine = rsvpDataList.some((d) => mine.has(d.id));
-        toggleRegBtn.textContent = formOpen && !editingId ? '－ 閉じる' : (hasMine ? '＋ ほかの人の出欠を追加' : '出欠を回答する');
+        toggleRegBtn.textContent = formOpen && !editingId && !claiming ? '－ 閉じる' : (hasMine ? '＋ ほかの人の出欠を追加' : '出欠を回答する');
         toggleRegBtn.classList.toggle('bg-[#7B2C3A]', !hasMine);
         toggleRegBtn.classList.toggle('text-white', !hasMine);
         toggleRegBtn.classList.toggle('bg-white', hasMine);
@@ -288,8 +339,11 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed,
     }
 
     toggleRegBtn.addEventListener('click', () => {
-        if (regForm.classList.contains('hidden') || editingId) openRegForm();
-        else closeRegForm();
+        const open = !regForm.classList.contains('hidden') && !editingId && !claiming;
+        if (open) return closeRegForm();
+        // 名簿に誰かいれば、まず「名簿にあなたの名前はありますか？」を出す（管理者モードはすぐ追加）
+        if (rsvpDataList.length > 0 && !getAdminMode()) openChooser();
+        else openRegForm();
     });
 
     // 「あなたの回答」

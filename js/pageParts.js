@@ -10,6 +10,9 @@ import {
 export const btnSm = "inline-flex items-center min-h-[40px] px-3.5 text-sm font-bold rounded-md border border-stone-300 bg-white text-stone-700 hover:border-[#7B2C3A] hover:text-[#7B2C3A] transition whitespace-nowrap";
 
 // ev: { name, date, startTime, endTime, location, ... }。日にち未定なら空文字
+// カレンダー追加のリンク（控えめな文字リンク。押せる範囲は上下に広げてある）
+const calLink = "inline-block py-2 font-bold text-[#7B2C3A] underline underline-offset-4 decoration-[#7B2C3A]/40 hover:decoration-[#7B2C3A]";
+
 export function calendarSectionHTML(ev, id, eventUrl) {
     const googleUrl = googleCalendarUrl(ev, eventUrl);
     if (!googleUrl) return '';
@@ -23,10 +26,10 @@ export function calendarSectionHTML(ev, id, eventUrl) {
         : icsDataUrl(buildIcs(ev, id, eventUrl));
 
     return `
-        <div class="text-sm font-bold text-stone-600 mb-2 flex items-center gap-1.5">${icon('calendar', 'w-4 h-4')}カレンダーに追加</div>
-        <div class="flex flex-wrap items-center gap-2">
-            <a href="${escapeHTML(googleUrl)}" target="_blank" rel="noopener noreferrer" class="${btnSm}">Googleカレンダー</a>
-            <a data-ics-btn href="${escapeHTML(icsHref)}" ${useIcsEndpoint ? '' : 'download="event.ics"'} class="${btnSm}">iPhone</a>
+        <div class="flex flex-wrap items-center gap-x-3 text-[13px]">
+            <span class="inline-flex items-center gap-1 text-stone-600">${icon('calendar', 'w-4 h-4')}カレンダーに追加</span>
+            <a href="${escapeHTML(googleUrl)}" target="_blank" rel="noopener noreferrer" class="${calLink}">Google</a>
+            <a data-ics-btn href="${escapeHTML(icsHref)}" ${useIcsEndpoint ? '' : 'download="event.ics"'} class="${calLink}">iPhone</a>
         </div>`;
 }
 
@@ -138,9 +141,9 @@ export function infoListHTML(rows) {
 // 共有ボタン（LINEで送る・URLをコピー）
 export function shareBarHTML(lineUrl) {
     return `
-        <div class="flex gap-2 mb-5">
-            <a id="lineBtn" href="${escapeHTML(lineUrl)}" target="_blank" rel="noopener noreferrer" class="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 rounded-md bg-[#06C755] hover:bg-[#05a948] text-white text-sm font-bold transition">LINEで送る</a>
-            <button id="copyBtn" type="button" class="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-md border border-stone-300 bg-white hover:border-[#7B2C3A] text-stone-700 text-sm font-bold transition">${icon('copy', 'w-4 h-4')}<span data-label>URLをコピー</span></button>
+        <div class="flex flex-wrap items-center gap-2">
+            <a id="lineBtn" href="${escapeHTML(lineUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center h-9 px-3.5 rounded-full bg-[#06C755] hover:bg-[#05a948] text-white text-[13px] font-bold transition">LINEで送る</a>
+            <button id="copyBtn" type="button" class="inline-flex items-center gap-1 h-9 px-3.5 rounded-full border border-stone-300 bg-white hover:border-[#7B2C3A] text-stone-700 text-[13px] font-bold transition">${icon('copy', 'w-4 h-4')}<span data-label>URLをコピー</span></button>
         </div>`;
 }
 

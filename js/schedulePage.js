@@ -102,7 +102,9 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
             ${descriptionHTML(eventData.description)}
 
             ${justCreated ? createdNoticeHTML('schedule') : ''}
-            ${shareBarHTML(lineShareUrl(eventData.name || '', eventUrl, '日程の回答はこちらから'))}
+            <div class="mb-5">
+    ${shareBarHTML(lineShareUrl(eventData.name || '', eventUrl, '日程の回答はこちらから'))}
+            </div>
 
             ${decidedHTML}
         </div>

@@ -26,7 +26,9 @@ export function renderWarikanPage({ appDiv, id, user, eventData, expireAt, event
             ${descriptionHTML(eventData.description)}
 
             ${justCreated ? createdNoticeHTML('warikan') : ''}
-            ${shareBarHTML(lineShareUrl(eventData.name || '', eventUrl, '立て替えの記録・精算はこちらから'))}
+            <div class="mb-5">
+    ${shareBarHTML(lineShareUrl(eventData.name || '', eventUrl, '立て替えの記録・精算はこちらから'))}
+            </div>
         </div>
 
         <form id="eventEditArea" autocomplete="off" onsubmit="return false;" class="mb-8 hidden bg-[#F4F1EA] p-3 md:p-5 border border-stone-200 rounded-md w-full overflow-hidden"></form>

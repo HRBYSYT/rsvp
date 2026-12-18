@@ -109,9 +109,12 @@ export async function renderEventPage(appDiv, id, user) {
             ${descriptionHTML(eventData.description)}
 
             ${justCreated ? createdNoticeHTML('rsvp') : ''}
-            ${shareBarHTML(lineShareUrl(eventData.name || '', eventUrl))}
+            <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 mb-2">
+    ${shareBarHTML(lineShareUrl(eventData.name || '', eventUrl))}
+                ${calendarHTML}
+            </div>
 
-            ${calendarHTML ? `<div class="mb-2">${calendarHTML}</div>` : ''}
+
         </div>
 
         <!-- 編集フォーム（「編集」を押したときに中身を作る） -->
