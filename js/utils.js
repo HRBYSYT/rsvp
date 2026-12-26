@@ -1,7 +1,14 @@
 // 画面に依存しない共通の処理
 
-// アプリの入口（トップ・日程調整・割り勘のどのページから作っても、イベントのURLはトップ + ?id= にそろえる）
+// アプリの入口（トップ）
 export const APP_ROOT = '/';
+
+// イベントのページのパス。種類ごとに分けるのは、LINE などのサムネイル（OGP）が
+// URL のページのものになるため（全部トップにすると、割り勘でも出欠確認のサムネイルになる）
+export function eventPath(type, id) {
+    const base = { schedule: '/schedule/', warikan: '/warikan/' }[type] || APP_ROOT;
+    return `${base}?id=${encodeURIComponent(id)}`;
+}
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
 // 予定日（日にち未定の場合は作成・最終編集日）から何日後に自動削除するか

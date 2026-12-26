@@ -2,7 +2,7 @@
 import { doc, collection, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 import { db } from './firebase.js';
 import { showModal } from './ui.js';
-import { APP_ROOT } from './utils.js';
+import { eventPath } from './utils.js';
 import { eventFormHTML, setupEventForm, readEventForm } from './eventForm.js';
 import { scheduleFormHTML, setupScheduleForm, readScheduleForm } from './scheduleForm.js';
 import { warikanFormHTML, setupWarikanForm, readWarikanForm } from './warikanForm.js';
@@ -106,7 +106,7 @@ export function renderCreateEventPage(appDiv, user) {
             batch.set(doc(db, "events", eventRef.id, "admins", user.uid), { pin: result.pin, createdAt: serverTimestamp() });
             await batch.commit();
             // 作成直後だけ「みんなに送りましょう」の案内を出す（created=1 は表示後に URL から消す）
-            window.location.assign(`${APP_ROOT}?id=${eventRef.id}&created=1`);
+            window.location.assign(`${eventPath(result.data.type, eventRef.id)}&created=1`);
         } catch (e) {
             console.error(e);
             await showModal('alert', 'エラー', '通信エラーが発生しました。時間をおいてもう一度お試しください。');

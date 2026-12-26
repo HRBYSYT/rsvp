@@ -4,7 +4,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 import { db } from './firebase.js';
 import {
-    escapeHTML, normalizeShopUrl, formatDateDisplay, formatDateJa, getExpireAt, isDeadlinePassed, normalizeStatus, RETENTION_DAYS, APP_ROOT, formatDateWithWeekday,
+    escapeHTML, normalizeShopUrl, formatDateDisplay, formatDateJa, getExpireAt, isDeadlinePassed, normalizeStatus, RETENTION_DAYS, APP_ROOT, eventPath, formatDateWithWeekday,
 } from './utils.js';
 import { showModal, showManualCopy, svgEdit } from './ui.js';
 import { eventFormHTML, setupEventForm, readEventForm } from './eventForm.js';
@@ -57,7 +57,12 @@ export async function renderEventPage(appDiv, id, user) {
     const { ensureAdmin, requirePin } = createAdminGate({ id, user, eventData, expireAt, isAdminDevice });
 
     // 共有用のURL（余計なパラメータを除いたもの）
-    const eventUrl = `${window.location.origin}${APP_ROOT}?id=${encodeURIComponent(id)}`;
+    const path = eventPath(eventData.type, id);
+    const eventUrl = `${window.location.origin}${path}`;
+    // 以前の形のURL（トップ + ?id=）や、日程調整から切り替えた直後は、アドレス欄も今の種類のURLにそろえる
+    if (window.location.pathname !== new URL(eventUrl).pathname) {
+        try { window.history.replaceState(null, '', path); } catch (e) { /* 表示には影響しない */ }
+    }
 
     if (eventData.type === 'schedule') {
         renderSchedulePage({ appDiv, id, user, eventData, expireAt, eventUrl, ensureAdmin, requirePin, justCreated });

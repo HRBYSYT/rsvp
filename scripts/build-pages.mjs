@@ -15,7 +15,6 @@ import { buildArticles, loadArticles } from './build-articles.mjs';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = 'https://rsvp.hrby.jp.net';
 const SITE_NAME = '出欠確認システム';
-const OGP_IMAGE = `${SITE}/ogp.png`;
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -71,6 +70,9 @@ const PAGES = [
     },
     {
         key: 'schedule',
+        siteName: 'HRBY Tools',
+        ogImage: 'ogp-schedule.png',
+        ogAlt: '日程調整',
         file: 'schedule/index.html',
         path: '/schedule/',
         title: '日程調整ツール｜登録不要・無料、決まったらそのまま出欠確認へ',
@@ -100,6 +102,9 @@ const PAGES = [
     },
     {
         key: 'warikan',
+        siteName: 'HRBY Tools',
+        ogImage: 'ogp-warikan.png',
+        ogAlt: '割り勘・精算',
         file: 'warikan/index.html',
         path: '/warikan/',
         title: '割り勘・精算ツール｜登録不要・無料で立て替えを自動計算',
@@ -142,6 +147,7 @@ function headHTML(p) {
 
 function socialHTML(p) {
     const faq = [...p.faq, ...COMMON_FAQ];
+    const ogImage = `${SITE}/${p.ogImage || 'ogp.png'}`;
     const jsonLd = [
         {
             '@context': 'https://schema.org',
@@ -165,7 +171,7 @@ function socialHTML(p) {
     ];
     return `    <!-- ========== OGP（SNSでシェアしたときの表示） ========== -->
     <meta property="og:type" content="website">
-    <meta property="og:site_name" content="${esc(SITE_NAME)}">
+    <meta property="og:site_name" content="${esc(p.siteName || SITE_NAME)}">
     <meta property="og:title" content="${esc(p.title)}">
     <meta property="og:description" content="${esc(p.ogDescription)}">
     <meta property="og:url" content="${SITE}${p.path}">
@@ -173,19 +179,19 @@ function socialHTML(p) {
     <!--
       ▼ OGP画像（シェア時のサムネイル）
       推奨サイズ：1200 × 630 px（PNG / JPG）
-      画像を差し替えるときは、リポジトリ直下の「ogp.png」を上書きしてください。
+      画像を差し替えるときは、リポジトリ直下の「${p.ogImage || 'ogp.png'}」を上書きしてください。
       ※ X（Twitter）・Facebook は相対パスを読めないため、https:// から始まる絶対URLで指定しています。
     -->
-    <meta property="og:image" content="${OGP_IMAGE}">
+    <meta property="og:image" content="${ogImage}">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
-    <meta property="og:image:alt" content="${esc(SITE_NAME)}">
+    <meta property="og:image:alt" content="${esc(p.ogAlt || SITE_NAME)}">
 
     <!-- ========== Twitter（X）カード ========== -->
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="${esc(p.title)}">
     <meta name="twitter:description" content="${esc(p.ogDescription)}">
-    <meta name="twitter:image" content="${OGP_IMAGE}">
+    <meta name="twitter:image" content="${ogImage}">
 
     <!-- ========== 検索エンジン向けの補足情報（構造化データ） ========== -->
     <script type="application/ld+json">
