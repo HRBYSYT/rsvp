@@ -7,7 +7,7 @@
 // 下の説明（使い方・よくある質問など）だけが違う。
 // 文章を直すときは このファイル を、ページの共通部分（フッター・プライバシーポリシー等）を直すときは
 // src/page.html を編集してから、このスクリプトを実行する（GitHub に push すると自動でも実行される）。
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildArticles, loadArticles } from './build-articles.mjs';
@@ -246,8 +246,22 @@ function aboutHTML(p) {
 // ------------------------------------------------------------------
 const ARTICLES = loadArticles();
 const template = readFileSync(join(ROOT, 'src/page.html'), 'utf8');
+
+// 先に読み込んでおくプログラム：app.js・js/ の全部と、そこから使っている外部のもの（Firebase・SortableJS）
+const jsFiles = ['app.js', ...readdirSync(join(ROOT, 'js')).filter((f) => f.endsWith('.js')).sort().map((f) => `js/${f}`)];
+const jsText = jsFiles.map((f) => readFileSync(join(ROOT, f), 'utf8')).join('\n');
+const externals = [...new Set([...jsText.matchAll(/from ['"](https:[^'"]+)['"]/g)].map((m) => m[1]))].sort();
+const preload = [
+    '    <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>',
+    '    <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>',
+    ...[...externals, ...jsFiles.map((f) => `/${f}`)].map((u) => `    <link rel="modulepreload" href="${u}">`),
+].join('\n');
+const projectId = jsText.match(/projectId: "([^"]+)"/)[1];
+
 for (const p of PAGES) {
     const html = template
+        .replace('{{PRELOAD}}', preload)
+        .replace('{{PROJECT_ID}}', projectId)
         .replace('{{GENERATED_NOTE}}', '<!-- このファイルは scripts/build-pages.mjs が src/page.html から自動で作ります。直接編集せず、そちらを編集してください。 -->')
         .replace('{{HEAD}}', headHTML(p))
         .replace('{{SOCIAL}}', socialHTML(p))

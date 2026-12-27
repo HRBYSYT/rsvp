@@ -1,11 +1,12 @@
 // 名簿（新規登録フォーム・絞り込み・一覧・並び替え）
 import {
-    collection, doc, addDoc, updateDoc, onSnapshot, writeBatch, serverTimestamp,
+    collection, doc, addDoc, updateDoc, writeBatch, serverTimestamp,
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 import Sortable from 'https://cdn.jsdelivr.net/npm/sortablejs@1.15.1/modular/sortable.esm.js';
-import { db } from './firebase.js';
+import { db, ensureSignedIn } from './firebase.js';
+import { liveList } from './live.js';
 import { escapeHTML, randomName, normalizeStatus, normalizeGender, parseFeeAmount } from './utils.js';
-import { showModal, svgSearch, svgDrag, svgMaru, svgSankaku, svgBatsu, svgDash } from './ui.js';
+import { showModal, svgSearch, svgDrag, svgMaru, svgSankaku, svgBatsu, svgDash, SKELETON } from './ui.js';
 
 const UNCATEGORIZED = ''; // カテゴリー未設定（または削除済みカテゴリー）の人
 
@@ -41,6 +42,7 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed,
     const rsvpsRef = collection(db, "events", eventId, "rsvps");
 
     let rsvpDataList = [];
+    let loaded = false; // 名簿が（控えも含めて）1度でも届いたか
     let listSortable = null;
     let pendingRender = false;
     let isDragging = false;
@@ -102,7 +104,7 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed,
         <p id="editNotice" class="text-xs text-stone-500 mb-1.5 pl-1 leading-snug"></p>
 
         <form id="rsvpListForm" autocomplete="off" onsubmit="return false;" class="bg-white rounded-md shadow-sm border border-stone-200 overflow-hidden">
-            <div id="rsvpListContainer" class="w-full"><div class="text-center text-stone-500 text-xs py-6">読み込み中...</div></div>
+            <div id="rsvpListContainer" class="w-full"></div>
         </form>
     `;
 
@@ -182,8 +184,7 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed,
             </div>`;
         regForm.dataset.view = 'chooser';
         regForm.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => {
-            const d = rsvpDataList.find((x) => x.id === b.getAttribute('data-pick'));
-            if (d) openRegForm(d, { claim: true });
+            editRow(b.getAttribute('data-pick'), { claim: true });
         }));
         const search = regForm.querySelector('#pickSearch');
         if (search) {
@@ -300,6 +301,7 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed,
         btn.textContent = "保存中...";
         btn.disabled = true;
         try {
+            await ensureSignedIn();
             if (editingId) {
                 await updateDoc(doc(rsvpsRef, editingId), values);
                 // 名簿から自分の名前を選んで回答した → この端末の「あなた」にする
@@ -338,9 +340,17 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed,
         toggleRegBtn.classList.toggle('hover:bg-[#FBF3F0]', hasMine);
     }
 
-    toggleRegBtn.addEventListener('click', () => {
+    // 最新の名簿が届いてから、その人の回答フォームを開く（古い控えの内容で上書きしないように）
+    async function editRow(rowId, options) {
+        await live.whenSynced();
+        const d = rsvpDataList.find((x) => x.id === rowId);
+        if (d && canAnswer()) openRegForm(d, options);
+    }
+
+    toggleRegBtn.addEventListener('click', async () => {
         const open = !regForm.classList.contains('hidden') && !editingId && !claiming;
         if (open) return closeRegForm();
+        if (!loaded) await live.whenSynced();
         // 名簿に誰かいれば、まず「名簿にあなたの名前はありますか？」を出す（管理者モードはすぐ追加）
         if (rsvpDataList.length > 0 && !getAdminMode()) openChooser();
         else openRegForm();
@@ -374,8 +384,7 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed,
                 </div>
             </div>`;
         myAnswersEl.querySelectorAll('[data-edit-mine]').forEach((b) => b.addEventListener('click', () => {
-            const d = rsvpDataList.find((x) => x.id === b.getAttribute('data-edit-mine'));
-            if (d) openRegForm(d);
+            editRow(b.getAttribute('data-edit-mine'));
         }));
     }
 
@@ -452,12 +461,13 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed,
         }, 0);
     });
 
-    onSnapshot(rsvpsRef, (snapshot) => {
-        rsvpDataList = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+    const live = liveList(eventId, 'rsvps', (list) => {
+        rsvpDataList = list;
+        loaded = true;
         requestRender();
         if (onData) onData(rsvpDataList);
-    }, (err) => {
-        console.error(err);
+    }, () => {
+        if (loaded) return; // 控えを表示できていれば、そのままにする
         listContainer.innerHTML = `<div class="text-center text-rose-500 text-xs py-6">名簿の読み込みに失敗しました。ページを再読み込みしてください。</div>`;
     });
 
@@ -578,8 +588,8 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed,
                 row.setAttribute('role', 'button');
                 row.setAttribute('tabindex', '0');
                 row.setAttribute('aria-label', `${fullName(data)} さんの回答を変更`);
-                row.addEventListener('click', () => openRegForm(data));
-                row.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') openRegForm(data); });
+                row.addEventListener('click', () => editRow(data.id));
+                row.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') editRow(data.id); });
             }
 
             // カテゴリの区切り目は太線にする
@@ -693,11 +703,13 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed,
             bodyDiv.appendChild(row);
         });
 
-        if (visibleTotal === 0) {
+        if (!loaded) {
+            bodyDiv.innerHTML = SKELETON;
+        } else if (visibleTotal === 0) {
             bodyDiv.innerHTML = `<div class="text-center text-stone-500 text-xs py-6">${rsvpDataList.length === 0 ? 'まだ登録がありません' : '該当する人がいません'}</div>`;
         }
 
-        listContainer.innerHTML = headerHtml;
+        listContainer.innerHTML = loaded ? headerHtml : '';
         listContainer.appendChild(bodyDiv);
 
         if (listSortable) {
@@ -724,15 +736,16 @@ export function setupRoster({ root, eventId, categories, getAdminMode, isClosed,
         // 集計は絞り込みに関係なく全員分
         const all = { '-': 0, '〇': 0, '△': 0, '×': 0 };
         rsvpDataList.forEach((d) => { all[normalizeStatus(d.status)]++; });
+        const num = (n) => (loaded ? n : '–');
         const stat = (label, n, color, bg) => `
             <div class="rounded-lg ${bg} px-2 py-2 text-center">
                 <div class="text-xs font-bold ${color}">${label}</div>
-                <div class="text-2xl font-bold leading-tight ${color} tabular-nums">${n}<span class="text-xs ml-0.5">人</span></div>
+                <div class="text-2xl font-bold leading-tight ${color} tabular-nums">${num(n)}<span class="text-xs ml-0.5">人</span></div>
             </div>`;
         summaryArea.innerHTML = stat('参加', all['〇'], 'text-emerald-800', 'bg-[#EAF5EE]')
             + stat('未定', all['△'], 'text-amber-800', 'bg-[#FBF1DE]')
             + stat('欠席', all['×'], 'text-rose-800', 'bg-[#FBEAEC]');
-        root.querySelector('#rosterTotal').textContent = `${rsvpDataList.length}人${all['-'] ? `（未回答 ${all['-']}人）` : ''}`;
+        root.querySelector('#rosterTotal').textContent = !loaded ? '' : `${rsvpDataList.length}人${all['-'] ? `（未回答 ${all['-']}人）` : ''}`;
 
         // 絞り込み：10人以上になったら開ける場所を出す。絞り込み中は表示人数を出す
         const filterBox = root.querySelector('#filterBox');

@@ -23,16 +23,14 @@ if (eventId) {
     document.head.appendChild(robots);
 }
 
-try {
-    const user = await ensureSignedIn();
-    if (eventId) {
-        await renderEventPage(appDiv, eventId, user);
-    } else {
-        renderCreateEventPage(appDiv, user);
-    }
-} catch (e) {
-    console.error(e);
-    appDiv.innerHTML = `
-        <div class="text-center text-rose-500 py-10">接続エラーが発生しました。ページを再読み込みしてください。</div>
-        <p class="text-center text-xs text-stone-500">（管理者の方へ：Firebase の Authentication で「匿名」ログインが有効になっているか確認してください）</p>`;
+// ログインは裏で始めておく（表示は待たせない。書き込むときに各画面で完了を待つ）
+ensureSignedIn().catch((e) => console.error('匿名ログインに失敗しました（Firebase の Authentication で「匿名」が有効か確認してください）', e));
+
+if (eventId) {
+    renderEventPage(appDiv, eventId).catch((e) => {
+        console.error(e);
+        appDiv.innerHTML = `<div class="text-center text-rose-500 py-10">接続エラーが発生しました。ページを再読み込みしてください。</div>`;
+    });
+} else {
+    renderCreateEventPage(appDiv);
 }

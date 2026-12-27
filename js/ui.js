@@ -114,3 +114,6 @@ export const svgMaru = `<svg viewBox="0 0 24 24" class="w-4 h-4 inline-block tex
 export const svgSankaku = `<svg viewBox="0 0 24 24" class="w-4 h-4 inline-block text-amber-600" fill="none" stroke="currentColor" stroke-width="3"><path d="M12 4L3 19h18L12 4z" stroke-linejoin="round"></path></svg>`;
 export const svgBatsu = `<svg viewBox="0 0 24 24" class="w-4 h-4 inline-block text-rose-600" fill="none" stroke="currentColor" stroke-width="3"><path d="M7 7l10 10M17 7L7 17" stroke-linecap="round"></path></svg>`;
 export const svgDash = `<svg viewBox="0 0 24 24" class="w-4 h-4 inline-block text-stone-500" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12h14" stroke-linecap="round"></path></svg>`;
+
+// 届くまでの仮の表示（すぐ届けば見えないまま終わる。見た目は src/input.css の .skeleton）
+export const SKELETON = '<div class="skeleton" aria-hidden="true"><i></i><i></i><i></i></div><p class="sr-only">読み込み中</p>';

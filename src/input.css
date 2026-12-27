@@ -165,3 +165,13 @@
 /* ===== セクションの見出し（名簿・回答状況・立て替え など） ===== */
 .section-title { @apply flex items-end justify-between gap-3 border-b-2 border-[#E4DED3] pb-2 mb-3; }
 .section-title h2 { @apply text-lg md:text-xl font-bold text-[#2B2523] pl-0.5; }
+
+/* イベントのページでは、サービスの説明（使い方・よくある質問）を出さない */
+.is-event #about { display: none; }
+
+/* ===== 届くまでの仮の表示（0.4秒以内に届けば見えない） ===== */
+.skeleton { @apply py-4 px-3 space-y-3; animation: skeleton-in .3s ease-out .4s both; }
+.skeleton i { @apply block h-4 rounded bg-[#EFE9DF]; }
+.skeleton i:nth-child(2) { @apply w-4/5; }
+.skeleton i:nth-child(3) { @apply w-3/5; }
+@keyframes skeleton-in { from { opacity: 0; } to { opacity: 1; } }

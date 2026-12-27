@@ -1,12 +1,13 @@
 // 日程調整ページ（候補日に〇△×で回答 → 幹事が決定 → 出欠確認ページへ切り替え）
 import {
-    doc, collection, addDoc, updateDoc, deleteDoc, onSnapshot, writeBatch, deleteField, serverTimestamp,
+    doc, collection, addDoc, updateDoc, deleteDoc, writeBatch, deleteField, serverTimestamp,
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
-import { db } from './firebase.js';
+import { db, ensureSignedIn } from './firebase.js';
+import { liveList, liveTimeout, reloadFresh } from './live.js';
 import {
     escapeHTML, randomName, formatDateDisplay, formatDateJa, formatCandidate, weekdayJa, formatDateWithWeekday, isDeadlinePassed, computeExpireAt, RETENTION_DAYS, APP_ROOT,
 } from './utils.js';
-import { showModal, showManualCopy, svgEdit, svgMaru, svgSankaku, svgBatsu } from './ui.js';
+import { showModal, showManualCopy, svgEdit, svgMaru, svgSankaku, svgBatsu, SKELETON } from './ui.js';
 import { lineShareUrl } from './share.js';
 import {
     calendarSectionHTML, setupCalendarButtons, setupCopyButton, pageHeaderHTML, infoListHTML, shareBarHTML, descriptionHTML, createdNoticeHTML,
@@ -50,7 +51,7 @@ function splitName(a) {
     return { lastName: a.name || '', firstName: '' };
 }
 
-export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, eventUrl, ensureAdmin, requirePin, justCreated = false }) {
+export function renderSchedulePage({ appDiv, id, eventData, expireAt, eventUrl, ensureAdmin, requirePin, justCreated = false }) {
     const eventRef = doc(db, "events", id);
     const answersRef = collection(db, "events", id, "answers");
     const candidates = eventData.candidates || [];
@@ -124,7 +125,7 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
         </div>
         <p class="text-xs text-stone-500 mb-1 pl-1 leading-snug">名前を押すと、その人の回答を変更できます。<span class="bg-emerald-50 border border-emerald-100 px-1">色付きの日程</span>は〇が一番多い日程です。表に入りきらないときは、横にスクロールできます。</p>
         <div id="tableContainer" class="bg-white border border-stone-200 rounded-md shadow-sm overflow-x-auto overscroll-x-none">
-            <div class="text-center text-stone-500 text-xs py-6">読み込み中...</div>
+            ${SKELETON}
         </div>
 
         <div class="mt-4 text-center">
@@ -143,7 +144,7 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
 
     setupCopyButton(document.getElementById('copyBtn'), eventUrl, showManualCopy);
     setupCalendarButtons(appDiv, eventUrl);
-    setupDeleteButton(document.getElementById('deleteEventBtn'), { id, user, requirePin });
+    setupDeleteButton(document.getElementById('deleteEventBtn'), { id, requirePin });
 
     const answerForm = document.getElementById('answerForm');
     const toggleAnswerBtn = document.getElementById('toggleAnswerBtn');
@@ -208,8 +209,7 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
             </div>`;
         answerForm.dataset.view = 'chooser';
         answerForm.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => {
-            const a = answers.find((x) => x.id === b.getAttribute('data-pick'));
-            if (a) openAnswerForm(a, { claim: true });
+            editAnswer(b.getAttribute('data-pick'), { claim: true });
         }));
         const search = answerForm.querySelector('#pickSearch');
         if (search) {
@@ -279,9 +279,18 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
         if (!answer) setTimeout(() => document.getElementById('ansLastName')?.focus({ preventScroll: true }), 300);
     }
 
-    toggleAnswerBtn.addEventListener('click', () => {
+    // 最新の回答が届いてから、その人の回答フォームを開く（古い控えの内容で上書きしないように）
+    async function editAnswer(answerId, options) {
+        if (isClosed()) return;
+        await live.whenSynced();
+        const a = answers.find((x) => x.id === answerId);
+        if (a) openAnswerForm(a, options);
+    }
+
+    toggleAnswerBtn.addEventListener('click', async () => {
         const formOpen = !answerForm.classList.contains('hidden') && !editingId && !claiming;
         if (formOpen) return closeAnswerForm();
+        if (!loaded) await live.whenSynced();
         if (answers.length > 0) openChooser();
         else openAnswerForm();
     });
@@ -309,8 +318,7 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
                 }).join('')}
             </div>`;
         el.querySelectorAll('[data-edit-mine]').forEach((b) => b.addEventListener('click', () => {
-            const a = answers.find((x) => x.id === b.getAttribute('data-edit-mine'));
-            if (a) openAnswerForm(a);
+            editAnswer(b.getAttribute('data-edit-mine'));
         }));
     }
 
@@ -329,6 +337,7 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
         btn.disabled = true;
         btn.textContent = '保存中...';
         try {
+            await ensureSignedIn();
             const first = !hasMine();
             if (editingId) {
                 await updateDoc(doc(answersRef, editingId), { lastName, firstName, name: deleteField(), answers: values, comment, updatedAt: serverTimestamp() });
@@ -514,11 +523,7 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
 
         tableContainer.querySelectorAll('[data-edit]').forEach((btn) => {
             btn.addEventListener('click', () => {
-                if (isClosed()) return;
-                const a = answers.find((x) => x.id === btn.getAttribute('data-edit'));
-                if (!a) return;
-                openAnswerForm(a);
-                answerForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                editAnswer(btn.getAttribute('data-edit'));
             });
         });
         tableContainer.querySelectorAll('[data-decide]').forEach((btn) => {
@@ -526,20 +531,21 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
         });
     }
 
-    onSnapshot(answersRef, (snapshot) => {
-        answers = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+    let loaded = false;
+    const live = liveList(id, 'answers', (list) => {
+        loaded = true;
         const t = (a) => (a.createdAt && typeof a.createdAt.toMillis === 'function' ? a.createdAt.toMillis() : Date.now());
-        answers.sort((a, b) => t(a) - t(b));
+        answers = [...list].sort((a, b) => t(a) - t(b));
         render();
-    }, (err) => {
-        console.error(err);
+    }, () => {
+        if (loaded) return;
         tableContainer.innerHTML = `<div class="text-center text-rose-500 text-xs py-6">回答の読み込みに失敗しました。ページを再読み込みしてください。</div>`;
     });
 
     // 締切時刻をまたいだら表示を切り替える
     if (eventData.deadlineAt && !isClosed()) {
         const msLeft = eventData.deadlineAt.toDate().getTime() - Date.now();
-        if (msLeft < 2 ** 31 - 1) setTimeout(render, msLeft + 1000);
+        if (msLeft < 2 ** 31 - 1) liveTimeout(render, msLeft + 1000);
     }
 
     // ------------------------------------------
@@ -564,7 +570,7 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
                 decidedId: c.id, date: c.date, startTime: c.startTime || '', endTime: '',
                 updatedAt: serverTimestamp(),
             });
-            window.location.reload();
+            reloadFresh(id);
         } catch (e) {
             console.error(e);
             await showModal('alert', 'エラー', '保存に失敗しました。もう一度お試しください。');
@@ -579,7 +585,7 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
             if (!ok) return;
             try {
                 await updateDoc(eventRef, { decidedId: '', date: '', startTime: '', endTime: '', updatedAt: serverTimestamp() });
-                window.location.reload();
+                reloadFresh(id);
             } catch (e) {
                 console.error(e);
                 await showModal('alert', 'エラー', '保存に失敗しました。もう一度お試しください。');
@@ -595,6 +601,8 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
     if (toRsvpBtn) {
         toRsvpBtn.addEventListener('click', async () => {
             if (!(await ensureAdmin('出欠確認に切り替える'))) return;
+            // 名簿に移すのは最新の回答（届いていないと、回答が抜け落ちてしまう）
+            if (!(await live.whenSynced())) return showModal('alert', 'エラー', '通信エラーが発生しました。もう一度お試しください。');
             const ok = await showModal('confirm', '出欠確認に切り替える',
                 `回答した${answers.length}人を名簿に入れて、出欠確認ページに切り替えます。<br>
                  <span class="text-xs text-stone-500">（日程調整の表は見られなくなります。この操作は元に戻せません）</span>`);
@@ -605,7 +613,7 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
             try {
                 await convertToRsvp();
                 await showModal('alert', '切り替えました', '出欠確認ページに切り替えました。<br>場所・参加費・お店などは「編集」から追加できます。');
-                window.location.reload();
+                reloadFresh(id);
             } catch (e) {
                 console.error(e);
                 await showModal('alert', 'エラー', '切り替えに失敗しました。もう一度お試しください。');
@@ -698,7 +706,7 @@ export function renderSchedulePage({ appDiv, id, user, eventData, expireAt, even
         saveBtn.disabled = true;
         try {
             await updateDoc(eventRef, { ...data, updatedAt: serverTimestamp() });
-            window.location.reload();
+            reloadFresh(id);
         } catch (e) {
             console.error(e);
             await showModal('alert', 'エラー', '保存に失敗しました。もう一度お試しください。');

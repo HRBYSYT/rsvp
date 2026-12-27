@@ -27,7 +27,17 @@ if (isLocalDev) {
 }
 
 // 匿名ログイン（画面上は何も表示されない。端末ごとに自動で別のIDが割り当てられる）
+// 何度呼んでもログインは1回だけ。画面の表示はこれを待たず、書き込む直前に待つ
+let signIn = null;
 export function ensureSignedIn() {
+    if (!signIn) {
+        signIn = startSignIn();
+        signIn.catch(() => { signIn = null; }); // 失敗したら、次に呼ばれたときにやり直す
+    }
+    return signIn;
+}
+
+function startSignIn() {
     return new Promise((resolve, reject) => {
         const unsubscribe = onAuthStateChanged(auth, async (user) => {
             unsubscribe();

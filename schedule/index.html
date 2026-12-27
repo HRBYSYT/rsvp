@@ -10,8 +10,51 @@
     <!-- 文字（Zen Maru Gothic・Google Fonts） -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700&display=swap">
+    <!-- media="print" で読み始めて、届いたら使う（フォントの到着を待って画面が白いままにならないように） -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700&display=swap" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="/styles.css">
+
+    <!-- イベントの内容を、プログラムの読み込みと同時に取りに行く（使うのは js/live.js の readPrefetched） -->
+    <script>
+        (function () {
+            var id = new URLSearchParams(location.search).get('id');
+            if (!id) return;
+            document.documentElement.classList.add('is-event'); // サービスの説明を一瞬も出さない
+            var local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+            window.eventPrefetch = fetch((local ? 'http://127.0.0.1:8080' : 'https://firestore.googleapis.com')
+                + '/v1/projects/' + (local ? 'demo-rsvp' : 'rsvp-d9e66')
+                + '/databases/(default)/documents/events/' + encodeURIComponent(id), { cache: 'no-store' })
+                .then(function (r) { return r.json().then(function (body) { return { status: r.status, body: body }; }); })
+                .catch(function () { return null; });
+        })();
+    </script>
+    <!-- 必要なプログラムを、順番待ちせずに同時に読み込む（scripts/build-pages.mjs が js/ の中身から作る） -->
+    <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+    <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
+    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/sortablejs@1.15.1/modular/sortable.esm.js">
+    <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js">
+    <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js">
+    <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js">
+    <link rel="modulepreload" href="/app.js">
+    <link rel="modulepreload" href="/js/admin.js">
+    <link rel="modulepreload" href="/js/config.js">
+    <link rel="modulepreload" href="/js/createPage.js">
+    <link rel="modulepreload" href="/js/eventForm.js">
+    <link rel="modulepreload" href="/js/eventPage.js">
+    <link rel="modulepreload" href="/js/firebase.js">
+    <link rel="modulepreload" href="/js/legal.js">
+    <link rel="modulepreload" href="/js/live.js">
+    <link rel="modulepreload" href="/js/pageParts.js">
+    <link rel="modulepreload" href="/js/roster.js">
+    <link rel="modulepreload" href="/js/scheduleForm.js">
+    <link rel="modulepreload" href="/js/schedulePage.js">
+    <link rel="modulepreload" href="/js/settle.js">
+    <link rel="modulepreload" href="/js/settlement.js">
+    <link rel="modulepreload" href="/js/share.js">
+    <link rel="modulepreload" href="/js/ui.js">
+    <link rel="modulepreload" href="/js/utils.js">
+    <link rel="modulepreload" href="/js/warikanForm.js">
+    <link rel="modulepreload" href="/js/warikanPage.js">
 
     <!-- ブラウザのタブ用（SVG に対応していないブラウザは PNG を使う） -->
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -148,12 +191,27 @@
     ]
     </script>
 </head>
-<body class="bg-[#EFECE6] min-h-screen text-[#2B2523] font-sans antialiased" data-mode="schedule">
+<body class="bg-[#EFECE6] min-h-screen text-[#2B2523] font-sans antialiased selection:bg-[#7B2C3A] selection:text-white relative overflow-x-hidden text-[15px] md:text-base" data-mode="schedule">
     <div id="pageWrap" class="max-w-2xl mx-auto pt-4 md:pt-10 px-3 md:px-4 pb-4">
-        <div id="app" class="bg-white p-6 md:p-8 rounded-xl shadow-lg border border-gray-100">
-            <div class="text-center text-gray-500">読み込み中...</div>
+        <div id="app" class="bg-[#FCFBF7] px-4 py-5 md:p-7 border border-[#E4DED3] border-t-[6px] border-t-[#7B2C3A] rounded-lg shadow-[0_18px_40px_-24px_rgba(43,37,35,0.35)] w-full max-w-4xl mx-auto mt-2 md:mt-6 mb-10">
+            <div class="skeleton" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+            <p class="sr-only">読み込み中</p>
         </div>
     </div>
+    <!-- 前に開いたイベントは、プログラムの到着を待たずに、前回の画面をそのまま出しておく（控えるのは js/live.js） -->
+    <script>
+        (function () {
+            try {
+                var id = new URLSearchParams(location.search).get('id');
+                var kept = id && JSON.parse(localStorage.getItem('rsvp-cache-' + id));
+                if (!kept || !kept.screen || !(kept.event.expireAt.$ts > Date.now())) return;
+                var app = document.getElementById('app');
+                app.innerHTML = kept.screen.html;
+                app.className = kept.screen.appClass;
+                document.getElementById('pageWrap').className = kept.screen.wrapClass;
+            } catch (e) { /* 控えが無い・使えないときは、いつも通り読み込みを待つ */ }
+        })();
+    </script>
 
     <!-- ========== サービスの説明（トップ・機能ごとのページのみ。イベントのページでは app.js が消す） ========== -->
     <section id="about" class="lp" aria-labelledby="aboutTitle">
@@ -264,6 +322,7 @@
 
             <h3>端末内に保存する情報（Cookie 等）</h3>
             <p>当サイトでは、管理者の判定のため、Firebase の匿名認証により、お使いの端末（ブラウザ）ごとにランダムな識別子を発行し、ブラウザ内（IndexedDB 等）に保存しています。この識別子は、お名前などの個人情報とは結びつけていません。ブラウザの閲覧データを削除すると識別子も削除され、管理者として再度パスワードの入力が必要になります。</p>
+            <p>また、次に開いたときにすぐ表示できるように、お使いの端末で開いたイベントの内容（イベント情報、名簿、日程調整の回答、割り勘の記録）と、その端末で回答した方の情報を、ブラウザ内（localStorage）に保存しています。この控えは当サイトの表示のためだけに使い、外部には送信しません。イベントの保存期間が過ぎたあとに当サイトを開いたとき、またはブラウザの閲覧データを削除したときに消えます。</p>
 
             <h3>利用者情報の外部送信について</h3>
             <p>当サイトでは、サービスの提供のため、次の事業者に利用者の情報が送信されます。</p>
@@ -310,7 +369,7 @@
             <p>本ポリシーに関するお問い合わせは、ページ下部の「お問い合わせ」よりお願いいたします。</p>
             <p>運営者：HRBY Tools</p>
 
-            <p class="legal-meta">制定日：2026年11月30日<br>最終改定日：2026年11月30日</p>
+            <p class="legal-meta">制定日：2026年11月30日<br>最終改定日：2026年12月27日</p>
         </div>
     </dialog>
 

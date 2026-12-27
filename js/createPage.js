@@ -1,6 +1,6 @@
 // イベント作成画面（出欠確認 / 日程調整 を選んで作成）
 import { doc, collection, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
-import { db } from './firebase.js';
+import { db, ensureSignedIn } from './firebase.js';
 import { showModal } from './ui.js';
 import { eventPath } from './utils.js';
 import { eventFormHTML, setupEventForm, readEventForm } from './eventForm.js';
@@ -34,7 +34,7 @@ const MODES = {
     },
 };
 
-export function renderCreateEventPage(appDiv, user) {
+export function renderCreateEventPage(appDiv) {
     // タイトルは各ページの HTML のもの（検索結果に出る）をそのまま使う
 
     // ?new=schedule のような指定、または機能ごとのページ（/schedule/ など）の body の data-mode で最初のタブを決める
@@ -94,6 +94,7 @@ export function renderCreateEventPage(appDiv, user) {
         try {
             // イベント本体・パスワード・管理者登録（この端末）を一括で保存
             // パスワードは誰も読めない場所（private/admin）にだけ保存する
+            const user = await ensureSignedIn();
             const eventRef = doc(collection(db, "events"));
             const batch = writeBatch(db);
             batch.set(eventRef, {

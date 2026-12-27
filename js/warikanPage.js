@@ -1,6 +1,7 @@
 // 割り勘ページ（メンバーを登録して、立て替えを記録 → 精算方法を表示）
 import { doc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 import { db } from './firebase.js';
+import { reloadFresh } from './live.js';
 import { escapeHTML, formatDateJa, formatDateWithWeekday, RETENTION_DAYS, APP_ROOT } from './utils.js';
 import { showModal, showManualCopy, svgEdit } from './ui.js';
 import { lineShareUrl } from './share.js';
@@ -9,7 +10,7 @@ import { setupDeleteButton } from './admin.js';
 import { setupSettlement } from './settlement.js';
 import { warikanFormHTML, setupWarikanForm, readWarikanForm } from './warikanForm.js';
 
-export function renderWarikanPage({ appDiv, id, user, eventData, expireAt, eventUrl, ensureAdmin, requirePin, justCreated = false }) {
+export function renderWarikanPage({ appDiv, id, eventData, expireAt, eventUrl, ensureAdmin, requirePin, justCreated = false }) {
     const eventRef = doc(db, "events", id);
     const members = eventData.members || [];
     document.title = eventData.name || '割り勘';
@@ -46,7 +47,7 @@ export function renderWarikanPage({ appDiv, id, user, eventData, expireAt, event
     `;
 
     setupCopyButton(document.getElementById('copyBtn'), eventUrl, showManualCopy);
-    setupDeleteButton(document.getElementById('deleteEventBtn'), { id, user, requirePin });
+    setupDeleteButton(document.getElementById('deleteEventBtn'), { id, requirePin });
 
     const settlement = setupSettlement({
         root: document.getElementById('settlementRoot'),
@@ -88,6 +89,7 @@ export function renderWarikanPage({ appDiv, id, user, eventData, expireAt, event
         if (result.error) return showModal('alert', '入力エラー', result.error);
 
         // 立て替えの記録に出てくる人は、メンバーから外せない（計算が合わなくなるため）
+        if (!(await settlement.whenSynced())) return showModal('alert', 'エラー', '通信エラーが発生しました。もう一度お試しください。');
         const used = settlement.usedMemberIds();
         const removed = members.filter((m) => used.has(m.id) && !result.data.members.some((x) => x.id === m.id));
         if (removed.length) {
@@ -100,7 +102,7 @@ export function renderWarikanPage({ appDiv, id, user, eventData, expireAt, event
         saveBtn.disabled = true;
         try {
             await updateDoc(eventRef, { ...result.data, updatedAt: serverTimestamp() });
-            window.location.reload();
+            reloadFresh(id);
         } catch (e) {
             console.error(e);
             await showModal('alert', 'エラー', '保存に失敗しました。もう一度お試しください。');

@@ -13,48 +13,87 @@ import { lineShareUrl } from './share.js';
 import {
     calendarSectionHTML, setupCalendarButtons, setupCopyButton, pageHeaderHTML, infoListHTML, shareBarHTML, descriptionHTML, createdNoticeHTML, consumeCreatedFlag,
 } from './pageParts.js';
-import { checkAdminDevice, createAdminGate, deleteExpiredEvent, setupDeleteButton } from './admin.js';
+import { createAdminGate, deleteExpiredEvent, setupDeleteButton } from './admin.js';
+import {
+    readEvent, writeEvent, dropCache, pruneCaches, sameData, readPrefetched, stopLive, liveTimeout, reloadFresh, isBusy,
+} from './live.js';
 import { renderSchedulePage } from './schedulePage.js';
 import { renderWarikanPage } from './warikanPage.js';
 import { setupSettlement } from './settlement.js';
 
-export async function renderEventPage(appDiv, id, user) {
+const backToTop = `<div class="text-center"><a href="${APP_ROOT}" class="text-stone-500 hover:underline">トップへ戻る</a></div>`;
+const isExpired = (ev) => getExpireAt(ev) <= new Date();
+
+// 最新のイベントを取得する（存在しなければ null）
+async function fetchEvent(id) {
+    const data = await readPrefetched().catch(() => undefined);
+    if (data !== undefined) return data;
+    const snap = await getDoc(doc(db, "events", id));
+    return snap.exists() ? snap.data() : null;
+}
+
+// 前回見た内容（端末内の控え）があればすぐに表示し、最新の内容が届いたら確かめて、違っていれば作り直す
+export async function renderEventPage(appDiv, id) {
     // 作成直後か（日程調整・割り勘のページにも渡す）
     const justCreated = consumeCreatedFlag();
+    pruneCaches();
 
-    appDiv.innerHTML = `<div class="text-center text-stone-500 py-10">読み込み中...</div>`;
+    let setReady = () => {};
+    const show = (eventData, ready) => {
+        stopLive();
+        renderEvent(appDiv, id, eventData, { justCreated, ready });
+    };
 
-    const eventRef = doc(db, "events", id);
+    const cached = readEvent(id);
+    const usable = cached && !isExpired(cached);
+    if (usable) show(cached, new Promise((resolve) => { setReady = resolve; }));
 
-    let eventData;
+    let fresh;
     try {
-        const eventSnap = await getDoc(eventRef);
-        if (!eventSnap.exists()) {
-            appDiv.innerHTML = `
-                <div class="text-center text-[#7B2C3A] font-bold py-10">イベントが見つかりません。</div>
-                <p class="text-center text-xs text-stone-500 mb-4">URLが間違っているか、削除されたイベントです。<br>（イベントは予定日から${RETENTION_DAYS}日後に自動で削除されます）</p>
-                <div class="text-center"><a href="${APP_ROOT}" class="text-stone-500 hover:underline">トップへ戻る</a></div>`;
-            return;
-        }
-        eventData = eventSnap.data();
+        fresh = await fetchEvent(id);
     } catch (e) {
         console.error(e);
-        appDiv.innerHTML = `<div class="text-center text-rose-500 py-10">読み込みエラーが発生しました。ページを再読み込みしてください。</div>`;
+        // 控えを表示できていればそのままにする（つながれば名簿などは自動で更新される）
+        if (usable) setReady(true);
+        else appDiv.innerHTML = `<div class="text-center text-rose-500 py-10">読み込みエラーが発生しました。ページを再読み込みしてください。</div>`;
         return;
     }
 
-    const expireAt = getExpireAt(eventData);
-    if (expireAt <= new Date()) {
-        await deleteExpiredEvent(id);
-        appDiv.innerHTML = `
+    if (!fresh || isExpired(fresh)) {
+        setReady(false);
+        stopLive();
+        dropCache(id);
+        appDiv.innerHTML = fresh ? `
             <div class="text-center text-[#7B2C3A] font-bold py-10">このイベントは削除されました。</div>
             <p class="text-center text-xs text-stone-500 mb-4">予定日から${RETENTION_DAYS}日が経過したため、名簿も含めて自動で削除されました。</p>
-            <div class="text-center"><a href="${APP_ROOT}" class="text-stone-500 hover:underline">トップへ戻る</a></div>`;
+            ${backToTop}` : `
+            <div class="text-center text-[#7B2C3A] font-bold py-10">イベントが見つかりません。</div>
+            <p class="text-center text-xs text-stone-500 mb-4">URLが間違っているか、削除されたイベントです。<br>（イベントは予定日から${RETENTION_DAYS}日後に自動で削除されます）</p>
+            ${backToTop}`;
+        if (fresh) await deleteExpiredEvent(id);
         return;
     }
 
-    const isAdminDevice = await checkAdminDevice(id, user.uid);
-    const { ensureAdmin, requirePin } = createAdminGate({ id, user, eventData, expireAt, isAdminDevice });
+    if (usable && sameData(cached, fresh)) return setReady(true);
+
+    writeEvent(id, fresh);
+    setReady(false);
+    if (usable && isBusy(appDiv)) {
+        appDiv.insertAdjacentHTML('afterbegin', `
+            <div class="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E9CFC9] bg-[#FBF3F0] px-4 py-2.5 text-sm" role="status">
+                <span>イベントの内容が更新されています。</span>
+                <button type="button" data-reload class="min-h-[40px] px-3 font-bold text-[#7B2C3A] underline underline-offset-4">最新の内容にする</button>
+            </div>`);
+        appDiv.querySelector('[data-reload]').addEventListener('click', () => window.location.reload());
+        return;
+    }
+    show(fresh, Promise.resolve(true));
+}
+
+function renderEvent(appDiv, id, eventData, { justCreated, ready }) {
+    const eventRef = doc(db, "events", id);
+    const expireAt = getExpireAt(eventData);
+    const { ensureAdmin, requirePin } = createAdminGate({ id, eventData, expireAt, ready });
 
     // 共有用のURL（余計なパラメータを除いたもの）
     const path = eventPath(eventData.type, id);
@@ -65,11 +104,11 @@ export async function renderEventPage(appDiv, id, user) {
     }
 
     if (eventData.type === 'schedule') {
-        renderSchedulePage({ appDiv, id, user, eventData, expireAt, eventUrl, ensureAdmin, requirePin, justCreated });
+        renderSchedulePage({ appDiv, id, eventData, expireAt, eventUrl, ensureAdmin, requirePin, justCreated });
         return;
     }
     if (eventData.type === 'warikan') {
-        renderWarikanPage({ appDiv, id, user, eventData, expireAt, eventUrl, ensureAdmin, requirePin, justCreated });
+        renderWarikanPage({ appDiv, id, eventData, expireAt, eventUrl, ensureAdmin, requirePin, justCreated });
         return;
     }
 
@@ -191,7 +230,7 @@ export async function renderEventPage(appDiv, id, user) {
     // 締切時刻をまたいだら表示を切り替える
     if (eventData.deadlineAt && !isClosed()) {
         const msLeft = eventData.deadlineAt.toDate().getTime() - Date.now();
-        if (msLeft < 2 ** 31 - 1) setTimeout(() => roster.render(), msLeft + 1000);
+        if (msLeft < 2 ** 31 - 1) liveTimeout(() => roster.render(), msLeft + 1000);
     }
 
     // ------------------------------------------
@@ -262,7 +301,7 @@ export async function renderEventPage(appDiv, id, user) {
                     await batch.commit();
                 }
             }
-            window.location.reload();
+            reloadFresh(id);
         } catch (e) {
             console.error(e);
             await showModal('alert', 'エラー', '保存に失敗しました。もう一度お試しください。');
@@ -274,5 +313,5 @@ export async function renderEventPage(appDiv, id, user) {
     // ------------------------------------------
     // 削除
     // ------------------------------------------
-    setupDeleteButton(document.getElementById('deleteEventBtn'), { id, user, requirePin });
+    setupDeleteButton(document.getElementById('deleteEventBtn'), { id, requirePin });
 }

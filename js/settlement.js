@@ -5,11 +5,12 @@
 //
 // メンバーは呼び出し側から setMembers で渡す（割り勘ページ: 登録したメンバー / 出欠確認: 参加〇の人）
 import {
-    collection, doc, addDoc, updateDoc, deleteDoc, deleteField, onSnapshot, serverTimestamp,
+    collection, doc, addDoc, updateDoc, deleteDoc, deleteField, serverTimestamp,
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
-import { db } from './firebase.js';
+import { db, ensureSignedIn } from './firebase.js';
+import { liveList } from './live.js';
 import { escapeHTML, randomName, formatFeeInput } from './utils.js';
-import { showModal, svgEdit } from './ui.js';
+import { showModal, svgEdit, SKELETON } from './ui.js';
 import { splitShares, expenseShares, checkFixedShares, computeBalances, computeTransfers } from './settle.js';
 
 export const MAX_AMOUNT = 10000000;
@@ -26,8 +27,8 @@ export function setupSettlement({ root, eventId, heading = '割り勘・精算',
 
     let members = [];          // 立て替え・負担の対象に選べる人 [{ id, name }]
     let nameMap = new Map();   // id → 名前（選べない人も含む）
-    let expenses = [];
-    let payments = [];
+    let expenses = null;       // 立て替え・精算済みの記録（届くまでは null）
+    let payments = null;
     let editingId = null;      // 編集中の立て替え（新規なら null）
     let readFixed = () => ({}); // 入力中の「負担額の指定」を読み取る（フォームを開くたびに差し替え）
 
@@ -243,6 +244,7 @@ export function setupSettlement({ root, eventId, heading = '割り勘・精算',
         btn.disabled = true;
         btn.textContent = '保存中...';
         try {
+            await ensureSignedIn();
             const data = { title, amount, payerId, participantIds, updatedAt: serverTimestamp() };
             if (editingId) {
                 await updateDoc(doc(expensesRef, editingId), { ...data, fixedShares: hasFixed ? fixedShares : deleteField() });
@@ -262,6 +264,7 @@ export function setupSettlement({ root, eventId, heading = '割り勘・精算',
         const ok = await showModal('confirm', '記録の削除', `「${escapeHTML(expense.title)}」（${yen(expense.amount)}）の記録を削除しますか？`);
         if (!ok) return;
         try {
+            await ensureSignedIn();
             await deleteDoc(doc(expensesRef, expense.id));
             closeForm();
         } catch (e) {
@@ -273,11 +276,18 @@ export function setupSettlement({ root, eventId, heading = '割り勘・精算',
     // ------------------------------------------
     // 精算済みにする／取り消す
     // ------------------------------------------
+    let currentTransfers = [];
     async function markPaid(t) {
+        // ほかの人がすでに精算済みにしていないか、最新の記録で確かめる（二重に記録しないように）
+        if (!(await whenSynced())) return showModal('alert', 'エラー', '通信エラーが発生しました。もう一度お試しください。');
+        if (!currentTransfers.some((x) => x.from === t.from && x.to === t.to && x.amount === t.amount)) {
+            return showModal('alert', '精算方法が更新されました', '新しい記録が届いて、精算方法が変わりました。<br>画面の内容をもう一度確認してください。');
+        }
         const ok = await showModal('confirm', '精算済みにする',
             `<b>${escapeHTML(nameOf(t.from))}</b> さんが <b>${escapeHTML(nameOf(t.to))}</b> さんに<br><b>${yen(t.amount)}</b> を払い終えた、として記録しますか？`);
         if (!ok) return;
         try {
+            await ensureSignedIn();
             await addDoc(paymentsRef, { from: t.from, to: t.to, amount: t.amount, createdAt: serverTimestamp() });
         } catch (e) {
             console.error(e);
@@ -289,6 +299,7 @@ export function setupSettlement({ root, eventId, heading = '割り勘・精算',
         const ok = await showModal('confirm', '精算済みの取り消し', `${escapeHTML(nameOf(p.from))} → ${escapeHTML(nameOf(p.to))}（${yen(p.amount)}）の「精算済み」を取り消しますか？`);
         if (!ok) return;
         try {
+            await ensureSignedIn();
             await deleteDoc(doc(paymentsRef, p.id));
         } catch (e) {
             console.error(e);
@@ -300,6 +311,11 @@ export function setupSettlement({ root, eventId, heading = '割り勘・精算',
     // 表示
     // ------------------------------------------
     function render() {
+        if (!expenses || !payments) {
+            $('transfers').innerHTML = SKELETON;
+            $('expenses').innerHTML = SKELETON;
+            return;
+        }
         const noMembers = members.length === 0 && expenses.length === 0;
         addBtn.classList.toggle('hidden', noMembers);
         $('noMembers').classList.toggle('hidden', !noMembers || !emptyMembersMessage);
@@ -311,6 +327,7 @@ export function setupSettlement({ root, eventId, heading = '割り勘・精算',
         const memberIds = members.map((m) => m.id);
         const balances = computeBalances(memberIds, expenses, payments);
         const transfers = computeTransfers(balances);
+        currentTransfers = transfers;
 
         // ---- 精算方法 ----
         const card = "flex items-center justify-between gap-2 bg-white border border-stone-200 rounded-md px-3 py-2";
@@ -394,7 +411,8 @@ export function setupSettlement({ root, eventId, heading = '割り勘・精算',
             const p = payments.find((x) => x.id === b.getAttribute('data-undo'));
             if (p) undoPaid(p);
         }));
-        root.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => {
+        root.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', async () => {
+            await whenSynced();
             const e = expenses.find((x) => x.id === b.getAttribute('data-edit'));
             if (!e) return;
             openForm(e);
@@ -402,17 +420,23 @@ export function setupSettlement({ root, eventId, heading = '割り勘・精算',
         }));
     }
 
-    onSnapshot(expensesRef, (snap) => {
-        expenses = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    const loadFailed = () => {
+        if (expenses && payments) return;
+        $('expenses').innerHTML = '<p class="text-xs text-rose-600 pl-1">記録の読み込みに失敗しました。ページを再読み込みしてください。</p>';
+        $('transfers').innerHTML = '';
+    };
+    const received = () => {
         render();
-        if (onExpensesChange) onExpensesChange(expenses.length);
-    }, (err) => console.error(err));
-    onSnapshot(paymentsRef, (snap) => {
-        payments = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-        render();
-    }, (err) => console.error(err));
+        if (expenses && payments && onExpensesChange) onExpensesChange(expenses.length);
+    };
+    const live = [
+        liveList(eventId, 'expenses', (list) => { expenses = list; received(); }, loadFailed),
+        liveList(eventId, 'payments', (list) => { payments = list; received(); }, loadFailed),
+    ];
+    const whenSynced = async () => (await Promise.all(live.map((l) => l.whenSynced()))).every(Boolean);
 
     return {
+        whenSynced,
         // selectable: 対象に選べる人 / names: 名前の一覧（選べない人も含む）
         setMembers(selectable, names = null) {
             members = selectable;
@@ -423,8 +447,8 @@ export function setupSettlement({ root, eventId, heading = '割り勘・精算',
         // 記録に使われているメンバー（メンバーを消すときの確認用）
         usedMemberIds() {
             const used = new Set();
-            expenses.forEach((e) => { used.add(e.payerId); (e.participantIds || []).forEach((id) => used.add(id)); });
-            payments.forEach((p) => { used.add(p.from); used.add(p.to); });
+            (expenses || []).forEach((e) => { used.add(e.payerId); (e.participantIds || []).forEach((id) => used.add(id)); });
+            (payments || []).forEach((p) => { used.add(p.from); used.add(p.to); });
             return used;
         },
     };
