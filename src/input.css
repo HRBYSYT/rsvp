@@ -7,6 +7,17 @@
 .hide-scrollbar::-webkit-scrollbar { display: none; }
 .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
+/* 長い名前・内容を1行のまま横にスライドさせる（割り勘の金額の隣。右に続きがあれば端をぼかす） */
+.slide { @apply min-w-0 whitespace-nowrap overflow-x-auto overflow-y-hidden overscroll-x-contain hide-scrollbar; }
+.slide.is-more {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 1.75rem), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 1.75rem), transparent);
+}
+/* マウスでは横にスライドしにくいので、パソコンでは折り返して全部見せる */
+@media (hover: hover) and (pointer: fine) {
+    .slide { @apply whitespace-normal overflow-visible break-words; overflow-wrap: anywhere; }
+}
+
 /* 出欠セレクトボックスの中央揃え */
 .center-select { text-align-last: center; padding: 0 !important; }
 

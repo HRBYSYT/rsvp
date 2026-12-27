@@ -17,6 +17,8 @@ export const MAX_AMOUNT = 10000000;
 const yen = (n) => `${n.toLocaleString()}円`;
 // 画面に大きく出す金額。数字を主役にして、「円」は小さく添える
 const money = (n, size) => `<span class="font-bold tabular-nums whitespace-nowrap ${size}">${n.toLocaleString()}<span class="text-[0.65em] ml-0.5">円</span></span>`;
+// 金額の隣に置く名前・内容。長いときはスマホでは1行のまま横にスライドできる（金額は動かない。見た目は src/input.css の .slide）
+const slide = (html, text, cls = '') => `<span class="slide ${cls}" title="${escapeHTML(text)}">${html}</span>`;
 const tsMillis = (x) => (x && typeof x.toMillis === 'function' ? x.toMillis() : Date.now());
 
 const inputCls = "w-full border border-stone-300 rounded-md p-2 text-base focus:outline-none focus:border-[#7B2C3A] bg-white transition";
@@ -312,6 +314,18 @@ export function setupSettlement({ root, eventId, heading = '割り勘・精算',
         }
     }
 
+    // 右に続きがある名前は、端をぼかして「スライドできる」とわかるようにする
+    // （閉じてある欄は幅が0なので、開いて幅が変わったときにも調べ直す）
+    const markMore = (el) => el.classList.toggle('is-more', el.scrollLeft + el.clientWidth < el.scrollWidth - 1);
+    const slideObserver = new ResizeObserver((entries) => entries.forEach((x) => markMore(x.target)));
+    function watchSlides() {
+        slideObserver.disconnect();
+        root.querySelectorAll('.slide').forEach((el) => {
+            slideObserver.observe(el);
+            el.addEventListener('scroll', () => markMore(el), { passive: true });
+        });
+    }
+
     // ------------------------------------------
     // 表示
     // ------------------------------------------
@@ -341,7 +355,16 @@ export function setupSettlement({ root, eventId, heading = '割り勘・精算',
         currentTransfers = transfers;
 
         // ---- 精算方法 ----
-        const names = (from, to) => `<span class="break-all">${escapeHTML(nameOf(from))}</span><span class="text-[#7B2C3A] mx-1.5">→</span><span class="break-all">${escapeHTML(nameOf(to))}</span>`;
+// 「誰が → 誰に」。名前が長いときは、スマホでは2段にする（1段だと払う相手が隠れてしまうため）
+        const arrow = '<span class="shrink-0 text-[#7B2C3A] mx-1.5">→</span>';
+        const names = (x, cls) => {
+            const [from, to] = [nameOf(x.from), nameOf(x.to)];
+            const stack = from.length + to.length > 8;
+            return `<span class="min-w-0 flex ${stack ? 'flex-col md:flex-row md:items-center' : 'items-center'} ${cls}">
+                ${slide(escapeHTML(from), from)}
+                <span class="min-w-0 flex items-center ${stack ? '-ml-1.5 md:ml-0' : ''}">${arrow}${slide(escapeHTML(to), to)}</span>
+            </span>`;
+        };
         let transfersHTML = '';
         if (expenses.length === 0) {
             transfersHTML = '<p class="text-sm text-stone-600 bg-white border border-stone-200 rounded-md px-3 py-3 text-center">立て替えを記録すると、誰が誰にいくら払えばよいかが表示されます。</p>';
@@ -351,7 +374,7 @@ export function setupSettlement({ root, eventId, heading = '割り勘・精算',
             transfersHTML = `<div class="bg-white border border-stone-300 rounded-md divide-y divide-stone-200">${transfers.map((t, i) => `
                 <div class="px-4 py-3 md:flex md:items-center md:gap-5">
                     <div class="flex items-center justify-between gap-3 md:flex-1">
-                        <span class="min-w-0 text-base md:text-lg font-bold text-[#2B2523] leading-snug">${names(t.from, t.to)}</span>
+                        ${names(t, 'text-base md:text-lg font-bold text-[#2B2523]')}
                         ${money(t.amount, 'shrink-0 text-2xl leading-tight text-[#7B2C3A]')}
                     </div>
                     <div class="mt-2 text-right md:mt-0">
@@ -365,7 +388,7 @@ export function setupSettlement({ root, eventId, heading = '割り勘・精算',
                 <div class="mt-4 text-sm font-bold text-stone-600 pl-1 mb-1">精算済み</div>
                 <div class="border border-stone-200 rounded-md divide-y divide-stone-200 bg-stone-50">${donePayments.map((p) => `
                     <div class="flex items-center justify-between gap-3 pl-4 pr-2 py-1 text-stone-600">
-                        <span class="min-w-0 text-sm font-medium leading-snug"><span class="text-emerald-700 font-bold mr-1">✓</span>${escapeHTML(nameOf(p.from))} → ${escapeHTML(nameOf(p.to))}</span>
+                        <span class="min-w-0 flex items-center gap-1"><span class="shrink-0 text-sm text-emerald-700 font-bold">✓</span>${names(p, 'text-sm font-medium')}</span>
                         <span class="shrink-0 flex items-center gap-2">
                             ${money(p.amount, 'text-base')}
                             <button type="button" data-undo="${escapeHTML(p.id)}" class="min-h-[40px] px-2 text-xs font-medium text-stone-600 hover:text-[#7B2C3A] underline underline-offset-2">取り消す</button>
@@ -383,9 +406,9 @@ export function setupSettlement({ root, eventId, heading = '割り勘・精算',
             const shares = e.fixedShares && Object.keys(e.fixedShares).length ? [...expenseShares(e)] : [];
             const longName = shares.some(([id]) => nameOf(id).length > 5); // 長い名前がいるときは、スマホでは1列にする
             return `
-                <button type="button" data-edit="${escapeHTML(e.id)}" class="w-full text-left px-4 py-3 hover:bg-stone-50 transition">
+                <div role="button" tabindex="0" data-edit="${escapeHTML(e.id)}" class="cursor-pointer px-4 py-3 hover:bg-stone-50 transition">
                     <span class="flex items-start justify-between gap-3">
-                        <span class="min-w-0 font-bold text-[#2B2523] text-base leading-7 break-words">${escapeHTML(e.title)}</span>
+                        ${slide(escapeHTML(e.title), e.title, 'font-bold text-[#2B2523] text-base leading-7')}
                         ${money(e.amount, 'shrink-0 text-xl leading-7 text-[#2B2523]')}
                     </span>
                     <span class="flex flex-wrap gap-x-4 gap-y-0.5 text-sm font-medium text-stone-600 leading-snug mt-0.5">
@@ -394,9 +417,9 @@ export function setupSettlement({ root, eventId, heading = '割り勘・精算',
                     </span>
                     ${shares.length ? `
                     <span class="mt-2 grid ${longName ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-2 md:grid-cols-4'} gap-x-5 gap-y-1 bg-[#F4F1EA] rounded px-3 py-2 text-sm text-stone-700">
-                        ${shares.map(([id, v]) => `<span class="flex justify-between gap-2 min-w-0"><span class="min-w-0 break-all font-medium">${escapeHTML(nameOf(id))}</span>${money(v, 'shrink-0')}</span>`).join('')}
+                        ${shares.map(([id, v]) => `<span class="flex justify-between gap-2 min-w-0">${slide(escapeHTML(nameOf(id)), nameOf(id), 'font-medium')}${money(v, 'shrink-0')}</span>`).join('')}
                     </span>` : ''}
-                </button>`;
+                </div>`;
         }).join('')}</div>` : '<p class="text-sm text-stone-600 pl-1">まだ記録がありません。</p>';
 
         // ---- メンバーごとの内訳 ----
@@ -407,7 +430,7 @@ export function setupSettlement({ root, eventId, heading = '割り勘・精算',
             return `
             <div class="px-4 py-3">
                 <div class="flex items-center justify-between gap-3">
-                    <span class="min-w-0 break-all text-base font-bold text-[#2B2523]">${escapeHTML(nameOf(r.id))}</span>
+                    ${slide(escapeHTML(nameOf(r.id)), nameOf(r.id), 'text-base font-bold text-[#2B2523]')}
                     ${label
         ? `<span class="shrink-0 flex items-baseline gap-2 ${color}"><span class="text-sm font-bold">${label}</span>${money(Math.abs(r.balance), 'text-xl')}</span>`
         : '<span class="shrink-0 text-sm font-bold text-stone-600">精算済み</span>'}
@@ -421,13 +444,22 @@ export function setupSettlement({ root, eventId, heading = '割り勘・精算',
             const p = payments.find((x) => x.id === b.getAttribute('data-undo'));
             if (p) undoPaid(p);
         }));
-        root.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', async () => {
-            await whenSynced();
-            const e = expenses.find((x) => x.id === b.getAttribute('data-edit'));
-            if (!e) return;
-            openForm(e);
-            form.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }));
+        root.querySelectorAll('[data-edit]').forEach((b) => {
+            const edit = async () => {
+                await whenSynced();
+                const e = expenses.find((x) => x.id === b.getAttribute('data-edit'));
+                if (!e) return;
+                openForm(e);
+                form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            };
+            b.addEventListener('click', edit);
+            b.addEventListener('keydown', (ev) => {
+                if (ev.key !== 'Enter' && ev.key !== ' ') return;
+                ev.preventDefault();
+                edit();
+            });
+        });
+        watchSlides();
     }
 
     const loadFailed = () => {
